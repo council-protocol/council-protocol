@@ -246,11 +246,11 @@ describe("C3 handoff render — state questions answerable from markdown", () =>
       actorId: s.agent.id,
       actorKind: "delegate",
       kind: "agent_provisional",
-      endorsedPoints: ["use modified B"],
+      endorsedPoints: ["use option B"],
       rejectedPoints: ["option A — capability vocab too early"],
       unresolvedPoints: ["whether to reorder Sen paragraph"],
       doNotRelitigate: ["do not reintroduce 'secure capability'"],
-      currentCut: "modified B locked",
+      currentCut: "option B locked",
       whatWouldReopen: "if Sen paragraph moves earlier",
     });
 
@@ -264,7 +264,7 @@ describe("C3 handoff render — state questions answerable from markdown", () =>
       expect(md).toContain("# Council:");
       expect(md).toContain("Survived state");
       // All 5 state questions are answerable:
-      expect(md).toContain("use modified B"); // what survived
+      expect(md).toContain("use option B"); // what survived
       expect(md).toContain("option A — capability vocab too early"); // rejected
       expect(md).toContain("whether to reorder Sen paragraph"); // unresolved
       expect(md).toContain("do not reintroduce 'secure capability'"); // do-not-relitigate
@@ -471,13 +471,13 @@ describe("C3 handoff — fresh agent can answer 5 state questions from markdown 
       actorId: s.agent.id,
       actorKind: "principal",
       kind: "principal_approved",
-      endorsedPoints: ["use modified B for Fairness opening"],
+      endorsedPoints: ["use option B for Default rate limit"],
       rejectedPoints: ["option A with 'secure capability'"],
       unresolvedPoints: [],
       doNotRelitigate: [
         "do not reintroduce 'secure capability' before Sen paragraph",
       ],
-      currentCut: "modified B locked for Fairness opening",
+      currentCut: "option B locked for Default rate limit",
       whatWouldReopen:
         "Sen/capability paragraph reordering",
       closureType: "normal",
@@ -493,7 +493,7 @@ describe("C3 handoff — fresh agent can answer 5 state questions from markdown 
       const md = textOf(result);
 
       // Question 1: what survived?
-      expect(md).toContain("use modified B for Fairness opening");
+      expect(md).toContain("use option B for Default rate limit");
       // Question 2: what was rejected?
       expect(md).toContain("option A with 'secure capability'");
       // Question 3: what remains unresolved?

@@ -594,14 +594,14 @@ describe("C1 substrate — closure carries forward (acceptance)", () => {
         actorId: agent.id,
         actorKind: "principal",
         kind: "principal_approved",
-        endorsedPoints: ["use modified B"],
+        endorsedPoints: ["use option B"],
         rejectedPoints: ["option A — capability vocab too early"],
         unresolvedPoints: [],
         doNotRelitigate: [
           "do not reintroduce 'secure capability' before Sen",
           "do not replace 'gathered' with 'clustering'",
         ],
-        currentCut: "modified B locked for Fairness opening",
+        currentCut: "option B locked for Default rate limit",
         whatWouldReopen:
           "Sen/capability paragraph moves earlier in section",
         rationale: "principal accepted Codex's challenge",
@@ -621,9 +621,9 @@ describe("C1 substrate — closure carries forward (acceptance)", () => {
     expect(reread!.whatWouldReopen).toBe(
       "Sen/capability paragraph moves earlier in section",
     );
-    expect(reread!.endorsedPoints).toEqual(["use modified B"]);
+    expect(reread!.endorsedPoints).toEqual(["use option B"]);
     expect(reread!.currentCut).toBe(
-      "modified B locked for Fairness opening",
+      "option B locked for Default rate limit",
     );
   });
 });

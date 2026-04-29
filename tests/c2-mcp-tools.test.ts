@@ -350,7 +350,7 @@ describe("council.challenge", () => {
                 target_entry_id: targetId,
                 severity: "medium",
                 text: "capability-vocab-too-early",
-                proposed_resolution: "use modified B",
+                proposed_resolution: "use option B",
               },
             ],
           },
@@ -822,7 +822,7 @@ describe("council.memo", () => {
             rejected_branches: ["option A (capability vocab too early)"],
             unresolved_objections: [],
             do_not_relitigate: ["do not reintroduce 'secure capability'"],
-            current_cut: "modified B locked",
+            current_cut: "option B locked",
             what_would_reopen: "if Sen paragraph moves earlier",
             suggested_next_step: "ask principal to /council end",
           },
@@ -841,7 +841,7 @@ describe("council.memo", () => {
         "B-modified is the surviving cut",
         "do not reopen capability vocabulary",
       ]);
-      expect(entry.structuredJson["current_cut"]).toBe("modified B locked");
+      expect(entry.structuredJson["current_cut"]).toBe("option B locked");
       expect(entry.structuredJson["what_would_reopen"]).toBe(
         "if Sen paragraph moves earlier",
       );
@@ -1187,11 +1187,11 @@ describe("council.propose_close", () => {
         name: "council.propose_close",
         arguments: {
           projectId: s.projectId,
-          endorsedPoints: ["use modified B"],
+          endorsedPoints: ["use option B"],
           rejectedPoints: ["option A"],
           unresolvedPoints: [],
           doNotRelitigate: ["do not reintroduce 'secure capability'"],
-          currentCut: "modified B locked",
+          currentCut: "option B locked",
           whatWouldReopen: "if Sen paragraph moves earlier",
           rationale: "agent consensus reached",
         },

@@ -188,12 +188,12 @@ describe("C4 handler — /council \"<topic>\" (start)", () => {
   it("creates project + writes diverge directive + updates pointer", async () => {
     const principal = await seedPrincipal();
     const r = await handleCommand(
-      input({ kind: "start", topic: "fairness opening sentence" }, principal),
+      input({ kind: "start", topic: "default rate limit policy" }, principal),
     );
     expect(r.ok).toBe(true);
     if (!r.ok || r.kind !== "session_started") throw new Error("expected session_started");
-    expect(r.projectKey).toBe("fairness-opening-sentence");
-    expect(r.nextActionPrompt).toContain("Council `fairness-opening-sentence` started");
+    expect(r.projectKey).toBe("default-rate-limit-policy");
+    expect(r.nextActionPrompt).toContain("Council `default-rate-limit-policy` started");
 
     // Pointer updated.
     expect(readCurrentProjectId()).toBe(r.projectId);
@@ -218,12 +218,12 @@ describe("C4 handler — /council \"<topic>\" (start)", () => {
   it("re-running with the same topic is idempotent (no duplicate directive)", async () => {
     const principal = await seedPrincipal();
     const first = await handleCommand(
-      input({ kind: "start", topic: "fairness opening" }, principal),
+      input({ kind: "start", topic: "default rate limit" }, principal),
     );
     if (!first.ok || first.kind !== "session_started") throw new Error("first failed");
 
     const second = await handleCommand(
-      input({ kind: "start", topic: "fairness opening" }, principal),
+      input({ kind: "start", topic: "default rate limit" }, principal),
     );
     if (!second.ok || second.kind !== "session_started") throw new Error("second failed");
     expect(second.projectId).toBe(first.projectId);
@@ -620,8 +620,8 @@ describe("C4 handler — /council end", () => {
 
 describe("C4 handler — slugifyTopic", () => {
   it("kebabs ascii", () => {
-    expect(slugifyTopic("Fairness Opening Sentence")).toBe(
-      "fairness-opening-sentence",
+    expect(slugifyTopic("Default Rate Limit Policy")).toBe(
+      "default-rate-limit-policy",
     );
   });
 

@@ -27,10 +27,10 @@ describe("C4 parser — top-level dispatch", () => {
   });
 
   it('/council "<topic>" → start', () => {
-    const r = parseCommand('/council "fairness opening sentence"');
+    const r = parseCommand('/council "default rate limit policy"');
     expect(r).toEqual({
       kind: "start",
-      topic: "fairness opening sentence",
+      topic: "default rate limit policy",
     });
   });
 

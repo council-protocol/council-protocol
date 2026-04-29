@@ -96,7 +96,7 @@ Alpha limits:
 
 ```text
 1. the principal opens Claude Code.
-2. the principal types: /council "sample fairness opening sentence"
+2. the principal types: /council "sample default rate limit policy"
 3. Claude starts the council, calls handoff, and submits options.
 4. the principal switches to Codex CLI and asks (natural language):
    "use the council MCP: read the council and respond."
@@ -707,7 +707,7 @@ Minimum automated tests:
 Canonical dogfood task:
 
 ```text
-sample fairness opening sentence council
+sample default rate limit policy council
 ```
 
 Pass criteria:

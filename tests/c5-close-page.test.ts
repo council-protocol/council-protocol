@@ -204,10 +204,10 @@ describe("C5 close page — GET /close/:id", () => {
     const project = await seedProject(principal.id, "c5-prefill");
     const agent = await seedAgent(principal.id);
     await seedProvisional(project.id, agent.id, {
-      endorsedPoints: ["modified B is the cut"],
+      endorsedPoints: ["option B is the cut"],
       doNotRelitigate: ["do not reintroduce 'secure capability'"],
       whatWouldReopen: "if Sen paragraph moves earlier",
-      currentCut: "modified B locked",
+      currentCut: "option B locked",
     });
 
     const r = await fetch(`${baseUrl}/close/${project.id}`);
@@ -217,10 +217,10 @@ describe("C5 close page — GET /close/:id", () => {
     // Handoff markdown lives above the form.
     expect(html).toContain("Handoff snapshot");
     // Prefill fields surface.
-    expect(html).toContain("modified B is the cut");
+    expect(html).toContain("option B is the cut");
     expect(html).toContain("do not reintroduce &#39;secure capability&#39;");
     expect(html).toContain("if Sen paragraph moves earlier");
-    expect(html).toContain("modified B locked");
+    expect(html).toContain("option B locked");
     // Closure-type defaults to normal when prefilling from a provisional.
     expect(html).toMatch(/value="normal"\s+checked/);
   });
@@ -271,7 +271,7 @@ describe("C5 close page — GET /close/:id", () => {
     const html = await r.text();
     expect(html).toContain("Close council: c5-empty");
     // No prefill values from the provisional — form is empty.
-    expect(html).not.toContain("modified B");
+    expect(html).not.toContain("option B");
   });
 
   it("also accepts an agent_provisional decision id and resolves its council", async () => {

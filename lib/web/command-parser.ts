@@ -14,8 +14,8 @@
  * The leading `/council` is always present (spec §4 — single
  * namespace). Parser strips it, then dispatches on the first arg.
  *
- * Quoted arguments preserve internal whitespace. `/council "fairness
- * opening"` → topic="fairness opening".
+ * Quoted arguments preserve internal whitespace. `/council "default
+ * rate limit"` → topic="default rate limit".
  *
  * Returns a tagged-union ParsedCommand. `kind: 'error'` covers
  * malformed inputs; the caller surfaces a CouncilMcpError-shaped
@@ -86,7 +86,7 @@ export function parseCommand(input: string): ParsedCommand {
       return {
         kind: "error",
         message: "topic cannot be empty",
-        hint: `Try: ${NS} "fairness opening sentence"`,
+        hint: `Try: ${NS} "default rate limit policy"`,
       };
     }
     return { kind: "start", topic: quoted.value };

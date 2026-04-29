@@ -291,7 +291,7 @@ describe("C4 api — end-to-end /council \"topic\"", () => {
         host: "localhost:3000",
         headers: { "x-council-principal-email": u.email },
         body: {
-          command: '/council "fairness opening"',
+          command: '/council "default rate limit"',
           windowId: "/dev/pts/3",
           alias: null,
           agentLabel: "claude-code",
@@ -302,9 +302,9 @@ describe("C4 api — end-to-end /council \"topic\"", () => {
     const parsed = JSON.parse(r.body);
     expect(parsed.ok).toBe(true);
     expect(parsed.kind).toBe("session_started");
-    expect(parsed.projectKey).toBe("fairness-opening");
+    expect(parsed.projectKey).toBe("default-rate-limit");
     expect(parsed.nextActionPrompt).toContain(
-      "Council `fairness-opening` started",
+      "Council `default-rate-limit` started",
     );
 
     // Pointer file written.

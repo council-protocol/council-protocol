@@ -187,7 +187,7 @@ function structuredOf(result: unknown): Record<string, unknown> {
 describe("C6 conformance #7 — fresh agent resume answers the five state questions", () => {
   it("a brand-new MCP client (different label) reads handoff and gets all 5 answers from the principal_approved projection", async () => {
     const principal = await seedPrincipal();
-    const project = await seedProject(principal.id, "sample-fairness");
+    const project = await seedProject(principal.id, "sample-default-rate-limit");
 
     // Original Claude window writes a draft so the council is non-empty.
     const claude = await bootMcpClient(principal, "claude-code");
@@ -210,11 +210,11 @@ describe("C6 conformance #7 — fresh agent resume answers the five state questi
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: formBody({
-        endorsedPoints: "modified B is the cut",
+        endorsedPoints: "option B is the cut",
         rejectedPoints: "option A introduces capability vocab too early",
         unresolvedPoints: "Sen-paragraph placement",
         doNotRelitigate: "do not reintroduce 'secure capability'",
-        currentCut: "modified B locked",
+        currentCut: "option B locked",
         whatWouldReopen: "if Sen paragraph moves earlier than the entitlement frame",
         rationale: "after C-rounds, B-modified survives all blockers",
         closureType: "normal",
@@ -238,11 +238,11 @@ describe("C6 conformance #7 — fresh agent resume answers the five state questi
       const md = (
         result as { content: Array<{ type: string; text: string }> }
       ).content.find((c) => c.type === "text")?.text ?? "";
-      expect(md).toContain("modified B is the cut");
+      expect(md).toContain("option B is the cut");
       expect(md).toContain("option A introduces capability vocab too early");
       expect(md).toContain("Sen-paragraph placement");
       expect(md).toContain("do not reintroduce 'secure capability'");
-      expect(md).toContain("modified B locked");
+      expect(md).toContain("option B locked");
       expect(md).toContain(
         "if Sen paragraph moves earlier than the entitlement frame",
       );
