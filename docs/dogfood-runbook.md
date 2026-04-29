@@ -57,6 +57,18 @@ pnpm council:print-claude-commands | awk -v H="$HOME" '
 '
 ```
 
+Install `CLAUDE.md` in the working directory you run councils from
+(or globally at `~/.claude/CLAUDE.md`) so Claude stays on-protocol
+across every turn of an active council, not only the turn `/council`
+was invoked. Without this, Claude is liable to shell out to `jq` or
+`python3` to inspect MCP responses on subsequent turns:
+
+```bash
+cp /absolute/path/to/council-ledger/CLAUDE.md /your/project/CLAUDE.md
+# or, for council rules in every Claude project:
+cp /absolute/path/to/council-ledger/CLAUDE.md ~/.claude/CLAUDE.md
+```
+
 Restart Claude Code, then set a window id and alias:
 
 ```bash

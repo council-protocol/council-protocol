@@ -118,6 +118,19 @@ pnpm council:print-claude-commands | awk -v H="$HOME" '
 
 Restart Claude Code after installing the command.
 
+The slash command body only loads as the system prompt for the turn
+you type `/council`. To keep Claude on-protocol across all turns of
+an active council (don't shell out to `jq`/`python3` to inspect MCP
+results, mirror substantive turns through `council.note`, never
+paste UUIDs), copy this repository's `CLAUDE.md` into the working
+directory you run councils from:
+
+```bash
+cp /absolute/path/to/council-ledger/CLAUDE.md /your/project/CLAUDE.md
+# or, for council to apply to every project:
+cp /absolute/path/to/council-ledger/CLAUDE.md ~/.claude/CLAUDE.md
+```
+
 ## Codex CLI
 
 Codex CLI does **not** support project-defined slash commands. In Codex
@@ -144,7 +157,9 @@ COUNCIL_API_BASE_URL = "http://127.0.0.1:3000"
 Copy or reference this repository's `AGENTS.md` from any project where
 Codex should participate in councils. That file tells Codex when to use
 `council.handoff`, `council.respond`, `council.challenge`,
-`council.revise`, `council.note`, and `council.propose_close`.
+`council.revise`, `council.note`, and `council.propose_close`. (The
+Claude Code counterpart is the `CLAUDE.md` install step above; both
+files carry the same rules.)
 
 Verify:
 
