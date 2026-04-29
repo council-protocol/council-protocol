@@ -171,7 +171,13 @@ export function codexPluginManifestFile(): { path: string; content: string } {
             "Start and steer principal-chaired Council sessions from Codex using the local Council API bridge.",
           developerName: "Hui",
           category: "Productivity",
-          capabilities: ["Read", "Write"],
+          // "Interactive" is REQUIRED for Codex to load the
+          // plugin's commands/ as user-typeable slash commands.
+          // Without it Codex silently skips command discovery — we
+          // hit "Unrecognized command '/council-test'" until adding
+          // it. Reference plugins (gmail, build-macos-apps, expo)
+          // all declare "Interactive".
+          capabilities: ["Interactive", "Read", "Write"],
         },
       },
       null,
