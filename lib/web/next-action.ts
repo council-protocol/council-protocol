@@ -55,7 +55,9 @@ export function promptForRespond(input: NextActionInput): string {
     "    change (claim / objection / amendment / proposed closure).",
     "  - do not re-litigate items in `doNotRelitigate`.",
     "  - if the directive is addressed to another window, reply that you",
-    "    are standing by and ask the principal to switch to that window.",
+    "    are standing by. Do not tell the principal which window to use.",
+    "  - do not print cross-window routing hints such as `→ Codex ...`",
+    "    or `→ Claude ...`. The principal controls turn-taking.",
     note(input.note),
   ]
     .filter(Boolean)
@@ -137,9 +139,6 @@ export function promptForStart(input: NextActionInput): string {
     "options/positions via `council.respond` with non-empty claims.",
     "Do not edit any files yet unless the principal explicitly asks.",
     "",
-    "Step 3: print a one-line pointer for the next agent window. e.g.:",
-    "  → Codex: open your council window and run `/council respond`",
-    "",
     "Hard rule: respond is not free chat — every contribution must",
     "persist as a structured state change in the ledger.",
   ].join("\n");
@@ -156,10 +155,8 @@ export function promptForDirectiveAck(
     "",
     `> ${input.directiveBody}`,
     "",
-    `Next: ${target} should run \`/council respond\` in their window.`,
-    "If you (the current viewer) are the addressed agent, follow up",
-    "with `/council respond` here. Otherwise this is a notification —",
-    "wait for the addressed window to act.",
+    `Addressed to: ${target}.`,
+    "If you are not the addressed agent, stand by.",
   ].join("\n");
 }
 

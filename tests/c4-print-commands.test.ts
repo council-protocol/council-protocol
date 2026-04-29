@@ -33,31 +33,22 @@ describe("C4 print — Claude Code council.md", () => {
     expect(file.content).toContain("allowed-tools:");
   });
 
-  it("does not require jq on the user's machine", () => {
-    expect(file.content).toContain("Bash(node:*)");
+  it("delegates HTTP mechanics to the helper and does not require jq/curl in the command template", () => {
+    expect(file.content).toContain("Bash(pnpm:*)");
+    expect(file.content).toContain("scripts/council-slash-command.ts");
     expect(file.content).not.toContain("Bash(jq:*)");
+    expect(file.content).not.toContain("Bash(curl:*)");
     expect(file.content).not.toContain("jq -");
+    expect(file.content).not.toContain("curl -");
   });
 
-  it("references all three env vars", () => {
-    expect(file.content).toContain("COUNCIL_PRINCIPAL_EMAIL");
-    expect(file.content).toContain("COUNCIL_API_BASE_URL");
-    expect(file.content).toContain("COUNCIL_WINDOW_ID");
+  it("declares agentLabel: claude-code through the helper argument", () => {
+    expect(file.content).toContain("--agent-label 'claude-code'");
   });
 
-  it("posts to /api/command with X-COUNCIL-Principal-Email header", () => {
-    expect(file.content).toContain("/api/command");
-    expect(file.content).toContain("X-COUNCIL-Principal-Email");
-  });
-
-  it("declares agentLabel: claude-code", () => {
-    expect(file.content).toContain('"claude-code"');
-  });
-
-  it("falls back to ~/.council files when env is unset", () => {
-    expect(file.content).toContain("$STATE_DIR/principal-email");
-    expect(file.content).toContain("$STATE_DIR/api-base-url");
-    expect(file.content).toContain("$STATE_DIR/aliases.json");
+  it("instructs the agent to execute only marked next-action blocks", () => {
+    expect(file.content).toContain("COUNCIL_NEXT_ACTION_BEGIN");
+    expect(file.content).toContain("COUNCIL_NEXT_ACTION_END");
   });
 
   it("the !`...` bash block contains no inner backticks (regression: literal backticks close the block in Claude Code's slash-command parser, breaking the entire command)", () => {
@@ -75,14 +66,14 @@ describe("C4 print — Codex council.md (real)", () => {
     );
   });
 
-  it("declares agentLabel: codex-cli", () => {
-    expect(file.content).toContain('"codex-cli"');
-    expect(file.content).not.toContain('"claude-code"');
+  it("declares agentLabel: codex-cli through the helper argument", () => {
+    expect(file.content).toContain("--agent-label 'codex-cli'");
+    expect(file.content).not.toContain("--agent-label 'claude-code'");
   });
 
-  it("uses the same /api/command bridge as Claude", () => {
-    expect(file.content).toContain("/api/command");
-    expect(file.content).toContain("X-COUNCIL-Principal-Email");
+  it("uses the same helper bridge as Claude", () => {
+    expect(file.content).toContain("scripts/council-slash-command.ts");
+    expect(file.content).not.toContain("curl -");
   });
 
   it("the !`...` bash block contains no inner backticks", () => {

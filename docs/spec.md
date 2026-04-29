@@ -80,8 +80,7 @@ The principal switches windows and types the next short command.
 ```text
 1. Hui opens Claude Code.
 2. Hui types: /council "JTL fairness opening sentence"
-3. Claude starts the council, calls handoff, submits options, and says:
-   Now in Codex: /council respond
+3. Claude starts the council, calls handoff, and submits options.
 4. Hui switches to Codex CLI and types: /council respond
 5. Codex reads the handoff, challenges Claude's preferred option, and records dissent.
 6. Hui switches back to Claude and types: /council respond
@@ -265,9 +264,8 @@ Your action: <respond | standby | synthesize | close | none>
 ```
 
 If the latest principal directive is addressed to another alias, the
-current agent must not act as if it was addressed. It should report that
-the directive is for `<alias>` and ask the principal to switch to that
-window and run `/council respond`.
+current agent must not act as if it was addressed. It should simply
+report that the directive is for `<alias>` and stand by.
 
 ## 5.6 `/council end`
 
