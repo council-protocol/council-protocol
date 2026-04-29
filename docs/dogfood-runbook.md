@@ -1,0 +1,165 @@
+# Council dogfood runbook — JTL fairness opening sentence
+
+This runbook walks through the spec §12 dogfood gate end-to-end on a
+single laptop. The automated conformance tests (C1–C6, 203/203) cover
+substrate guarantees; this runbook is the operational layer that has
+to feel right in real terminals.
+
+Pass criteria (spec §12):
+
+- Hui starts the council from an agent window.
+- Claude and Codex both contribute through short commands.
+- No UUIDs, JSON, or raw MCP calls appear in the user path.
+- Principal can close normally or overrule in under 30 seconds.
+- Hui does not feel like he is maintaining the ledger manually.
+- Fresh agent reads handoff and correctly answers the five state
+  questions (what survived, rejected, unresolved, do-not-relitigate,
+  what-would-reopen).
+
+## 1. One-time setup
+
+```bash
+# Inside the repo root
+pnpm install
+createdb council               # or any local Postgres database
+echo 'DATABASE_URL=postgres://localhost/council' > .env.local
+
+pnpm db:generate
+pnpm db:migrate
+
+# Pin the principal email Council uses for /api/command + /close.
+mkdir -p ~/.council
+echo 'naodaihuang@gmail.com' > ~/.council/principal-email
+chmod 600 ~/.council/principal-email
+```
+
+Insert the principal's `users` row once (Council does not auto-create
+accounts; the email file is the lookup key into a row that must
+already exist):
+
+```bash
+psql council -c "
+  INSERT INTO users (email, tz)
+  VALUES ('naodaihuang@gmail.com', 'Asia/Shanghai')
+  ON CONFLICT (email) DO NOTHING;
+"
+```
+
+## 2. Install the slash commands
+
+```bash
+# Claude Code
+pnpm council:print-claude-commands > ~/.claude/commands/council.md
+
+# Codex CLI (real + spike)
+pnpm council:print-codex-commands
+```
+
+The Claude file is a single `.md`; Codex needs the plugin directory
+to exist (`~/.codex/plugins/council-commands/commands/`). The print
+script writes both spike + real files to that path.
+
+## 3. Boot the local API server
+
+```bash
+pnpm council:api
+# Default: http://127.0.0.1:3000
+#   POST /api/command   (slash-command bridge)
+#   GET  /close/:id     (principal closure page)
+```
+
+Leave this terminal running.
+
+## 4. Wire each agent window
+
+Open two more terminals — one running Claude Code, one running Codex
+CLI. Each window needs a stable `COUNCIL_WINDOW_ID` so the alias /
+addressing logic can tell them apart:
+
+```bash
+# In the Claude window:
+export COUNCIL_WINDOW_ID="claude-pane"
+export COUNCIL_API_BASE_URL="http://127.0.0.1:3000"
+export COUNCIL_PRINCIPAL_EMAIL="naodaihuang@gmail.com"
+
+# In the Codex window:
+export COUNCIL_WINDOW_ID="codex-pane"
+export COUNCIL_API_BASE_URL="http://127.0.0.1:3000"
+export COUNCIL_PRINCIPAL_EMAIL="naodaihuang@gmail.com"
+```
+
+Set per-window aliases so prompts read natural:
+
+```bash
+# Claude window
+/council alias claude
+
+# Codex window
+/council alias codex
+```
+
+## 5. The actual JTL run
+
+```bash
+# Hui, in the Claude window
+/council "JTL fairness opening sentence"
+# → Claude window receives a `session_started` response and the
+#   diverge directive: think independently first.
+# Claude calls council.handoff, then council.respond with claims.
+
+# Hui, in the Codex window — no transcript pasting
+/council respond
+# → Codex calls council.handoff (sees Claude's draft), then
+#   council.challenge or council.respond with its own claims.
+
+# Hui, in the Claude window again
+/council respond
+# → Claude reads handoff (now includes Codex's challenges), revises
+#   via council.revise, resolving the open blockers.
+
+# Hui closes
+/council end
+# → Bridge writes the summarize directive; the addressed agent
+#   synthesizes a memo via council.memo and proposes closure via
+#   council.propose_close. The response carries closeUrl; the agent
+#   prints `http://127.0.0.1:3000/close/<id>`.
+
+# Hui opens that URL in a browser, edits the prefilled fields if he
+# wants, and clicks Approve closure. < 30 seconds.
+```
+
+## 6. Verify fresh-agent resume
+
+In a third agent window — never participated in this council — run:
+
+```bash
+/council
+```
+
+The handoff markdown should answer the five state questions cold. If
+any of them comes out as `(none)` when there was a real survived
+state, the dogfood gate has not passed.
+
+## 7. What to watch for
+
+Disqualifying feels:
+
+- The user types a UUID anywhere.
+- The user pastes a JSON blob between agents.
+- The user looks at MCP tool names in the response.
+- The principal cannot close or overrule from one screen.
+- Closure took longer than 30 seconds because the form was hostile.
+
+Allowed feels (these are dogfood-positive):
+
+- The agent says "standby — directive is for codex" when it isn't
+  addressed.
+- The agent prints the close URL and the principal clicks it.
+- The memo file at `~/.council/sessions/jtl-fairness-opening-sentence/memo.md`
+  contains both the survived-state fields AND the handoff snapshot.
+
+## 8. After the dogfood pass
+
+If the gate passes, mark `C6` complete in the implementation plan and
+the milestone as shipped. If a step felt wrong, the fix belongs in
+spec + tests before shipping any external surface.
