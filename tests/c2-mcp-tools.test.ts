@@ -344,6 +344,119 @@ describe("council.challenge", () => {
     }
   });
 
+  it("rejects challenge whose per-challenge target_entry_id is non-existent (verb-layer fix; substrate FK can't reach into JSONB)", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const respondResult = await client.callTool({
+        name: "council.respond",
+        arguments: {
+          projectId: s.projectId,
+          body: "draft",
+          structuredJson: { claims: ["one"] },
+        },
+      });
+      const targetId = (
+        structuredOf(respondResult).entry as { id: string }
+      ).id;
+
+      // Top-level targetEntryId is real. Per-challenge target_entry_id
+      // is a fresh UUID that doesn't exist anywhere.
+      const ghostId = crypto.randomUUID();
+      const result = await client.callTool({
+        name: "council.challenge",
+        arguments: {
+          projectId: s.projectId,
+          targetEntryId: targetId,
+          body: "challenge with ghost reference",
+          structuredJson: {
+            challenges: [
+              {
+                target_entry_id: ghostId,
+                severity: "blocker",
+                text: "x",
+              },
+            ],
+          },
+        },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+      expect(sc.message as string).toMatch(
+        /structuredJson\.challenges\[0\]\.target_entry_id/,
+      );
+      expect(sc.message as string).toContain(ghostId);
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects challenge whose per-challenge target_entry_id lives in a different project", async () => {
+    const s = await seed();
+
+    // Seed a second project for the same principal with one entry.
+    const [otherProject] = await db
+      .insert(schema.project)
+      .values({
+        principalUserId: s.user.id,
+        key: `c2-other-${crypto.randomUUID()}`,
+        name: "other project",
+      })
+      .returning();
+    const [otherEntry] = await db
+      .insert(schema.entry)
+      .values({
+        projectId: otherProject!.id,
+        actorId: s.agent.id,
+        actorKind: "delegate",
+        kind: "draft",
+        body: "entry in OTHER project",
+      })
+      .returning();
+
+    const { client, close } = await bootClient(s);
+    try {
+      const respondResult = await client.callTool({
+        name: "council.respond",
+        arguments: {
+          projectId: s.projectId,
+          body: "draft in primary project",
+          structuredJson: { claims: ["x"] },
+        },
+      });
+      const primaryTarget = (
+        structuredOf(respondResult).entry as { id: string }
+      ).id;
+
+      const result = await client.callTool({
+        name: "council.challenge",
+        arguments: {
+          projectId: s.projectId,
+          targetEntryId: primaryTarget,
+          body: "challenge pointing at another project",
+          structuredJson: {
+            challenges: [
+              {
+                target_entry_id: otherEntry!.id,
+                severity: "medium",
+                text: "wrong project",
+              },
+            ],
+          },
+        },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+      expect(sc.message as string).toMatch(
+        /structuredJson\.challenges\[0\]\.target_entry_id/,
+      );
+    } finally {
+      await close();
+    }
+  });
+
   it("rejects challenge missing target_entry_id", async () => {
     const s = await seed();
     const { client, close } = await bootClient(s);
@@ -440,6 +553,160 @@ describe("council.revise", () => {
       expect(entry.kind).toBe("revision");
       expect(entry.parentEntryId).toBe(draftId);
       expect(entry.structuredJson.resolves_entry_ids).toContain(reviewId);
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects revision whose resolves_entry_ids[i] is non-existent", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const draft = await client.callTool({
+        name: "council.respond",
+        arguments: {
+          projectId: s.projectId,
+          body: "draft",
+          structuredJson: { claims: ["x"] },
+        },
+      });
+      const draftId = (structuredOf(draft).entry as { id: string }).id;
+
+      const ghostId = crypto.randomUUID();
+      const result = await client.callTool({
+        name: "council.revise",
+        arguments: {
+          projectId: s.projectId,
+          parentEntryId: draftId,
+          body: "revision claiming to resolve a ghost review",
+          structuredJson: {
+            claims: ["c"],
+            resolves_entry_ids: [ghostId],
+          },
+        },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+      expect(sc.message as string).toMatch(
+        /structuredJson\.resolves_entry_ids\[0\]/,
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects revision whose resolves_entry_ids[i] lives in a different project", async () => {
+    const s = await seed();
+
+    // Seed an OTHER project with one review entry under the same principal.
+    const [otherProject] = await db
+      .insert(schema.project)
+      .values({
+        principalUserId: s.user.id,
+        key: `c2-other-rev-${crypto.randomUUID()}`,
+        name: "other project for revise test",
+      })
+      .returning();
+    const [otherDraft] = await db
+      .insert(schema.entry)
+      .values({
+        projectId: otherProject!.id,
+        actorId: s.agent.id,
+        actorKind: "delegate",
+        kind: "draft",
+        body: "draft in other project",
+      })
+      .returning();
+    const [otherReview] = await db
+      .insert(schema.entry)
+      .values({
+        projectId: otherProject!.id,
+        actorId: s.agent.id,
+        actorKind: "delegate",
+        kind: "review",
+        body: "review in other project",
+        targetEntryId: otherDraft!.id,
+      })
+      .returning();
+
+    const { client, close } = await bootClient(s);
+    try {
+      const draft = await client.callTool({
+        name: "council.respond",
+        arguments: {
+          projectId: s.projectId,
+          body: "draft in primary",
+          structuredJson: { claims: ["x"] },
+        },
+      });
+      const draftId = (structuredOf(draft).entry as { id: string }).id;
+
+      const result = await client.callTool({
+        name: "council.revise",
+        arguments: {
+          projectId: s.projectId,
+          parentEntryId: draftId,
+          body: "claims to resolve a review in ANOTHER project",
+          structuredJson: {
+            claims: ["c"],
+            resolves_entry_ids: [otherReview!.id],
+          },
+        },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+      expect(sc.message as string).toMatch(
+        /structuredJson\.resolves_entry_ids\[0\]/,
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects revision whose resolves_entry_ids[i] points to a draft (must be review/import)", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      // Two drafts in the same project. Revision tries to resolve
+      // the second draft directly — semantic mismatch (a revision
+      // resolves an objection, not another draft).
+      const draftA = await client.callTool({
+        name: "council.respond",
+        arguments: {
+          projectId: s.projectId,
+          body: "draft A",
+          structuredJson: { claims: ["a"] },
+        },
+      });
+      const draftB = await client.callTool({
+        name: "council.respond",
+        arguments: {
+          projectId: s.projectId,
+          body: "draft B",
+          structuredJson: { claims: ["b"] },
+        },
+      });
+      const draftAId = (structuredOf(draftA).entry as { id: string }).id;
+      const draftBId = (structuredOf(draftB).entry as { id: string }).id;
+
+      const result = await client.callTool({
+        name: "council.revise",
+        arguments: {
+          projectId: s.projectId,
+          parentEntryId: draftAId,
+          body: "revision claiming to resolve a draft",
+          structuredJson: {
+            claims: ["c"],
+            resolves_entry_ids: [draftBId],
+          },
+        },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+      expect(sc.message as string).toMatch(/must reference an entry of kind/);
     } finally {
       await close();
     }

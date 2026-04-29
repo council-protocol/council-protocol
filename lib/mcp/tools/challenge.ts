@@ -38,6 +38,7 @@ import type { DB } from "@/lib/db/client";
 import type { CouncilAuthContext } from "../auth";
 import {
   submitEntry,
+  assertEntryInProject,
   type EntryRow,
   type SubmitEntryArgs,
 } from "../internal/entries";
@@ -162,12 +163,21 @@ export async function challenge(
   const challenges = parseChallenges(structured["challenges"]);
   const agreement = parseAgreement(structured["agreement"]);
 
-  // Cross-check: every challenge.target_entry_id should reference an
-  // entry in the same project. The internal submitEntry verifies the
-  // top-level targetEntryId; per-challenge targets are validated on
-  // read by handoff (C3) and on closure (C5). For C2, we only enforce
-  // the structural shape — full per-challenge same-project verification
-  // is a follow-up if dogfood reveals drift.
+  // Verb-layer same-project check on every per-challenge target.
+  // The substrate composite FK only protects entry.target_entry_id
+  // (top-level column); references inside structuredJson are JSONB
+  // and the DB cannot verify them. Without this loop, an agent could
+  // submit a review whose top-level target is valid while individual
+  // challenges point at non-existent or cross-project UUIDs —
+  // corrupting challenge traceability before handoff sees it.
+  for (let i = 0; i < challenges.length; i++) {
+    await assertEntryInProject(
+      db,
+      challenges[i]!.target_entry_id,
+      projectId,
+      `structuredJson.challenges[${i}].target_entry_id`,
+    );
+  }
 
   const enrichedStructured: Record<string, unknown> = {
     ...structured,

@@ -130,20 +130,46 @@ async function loadOwnedProject(
   return p;
 }
 
-async function assertEntryInProject(
+/**
+ * Verb-layer check: an entry id resolves to a row in this project.
+ *
+ * Substrate composite FKs only reach into top-level entry columns
+ * (parent_entry_id, target_entry_id). References inside JSONB
+ * (challenges[*].target_entry_id, resolves_entry_ids[]) need to be
+ * verified at write time or they let agents corrupt traceability —
+ * a challenge can point at a non-existent or cross-project UUID and
+ * nothing rejects it before handoff/closure.
+ *
+ * Optional `allowedKinds` further requires the referenced entry's
+ * kind to be in the set. Use cases:
+ *   - revise resolves: only accept references to kind='review'
+ *     (a revision resolves objections, not drafts)
+ *   - challenge per-challenge target: any kind in this project is
+ *     fine (you can object to any prior entry)
+ *
+ * Exported because tools/challenge.ts and tools/revise.ts call it
+ * to validate JSONB-nested references that the DB layer cannot.
+ */
+export async function assertEntryInProject(
   db: DB,
   entryId: string,
   projectId: string,
   fieldName: string,
+  opts?: { allowedKinds?: readonly EntryKind[] },
 ): Promise<void> {
   const [e] = await db
-    .select({ id: entry.id })
+    .select({ id: entry.id, kind: entry.kind })
     .from(entry)
     .where(and(eq(entry.id, entryId), eq(entry.projectId, projectId)))
     .limit(1);
   if (!e) {
     throw invalidInput(
       `${fieldName} (${entryId}) does not exist in project (${projectId})`,
+    );
+  }
+  if (opts?.allowedKinds && !opts.allowedKinds.includes(e.kind)) {
+    throw invalidInput(
+      `${fieldName} (${entryId}) must reference an entry of kind: ${opts.allowedKinds.join(", ")} (got: ${e.kind})`,
     );
   }
 }

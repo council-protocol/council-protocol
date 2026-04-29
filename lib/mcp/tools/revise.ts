@@ -32,6 +32,7 @@ import type { DB } from "@/lib/db/client";
 import type { CouncilAuthContext } from "../auth";
 import {
   submitEntry,
+  assertEntryInProject,
   type EntryRow,
   type SubmitEntryArgs,
 } from "../internal/entries";
@@ -92,6 +93,27 @@ export async function revise(
   );
 
   const targetEntryId = expectUuidOptional(args.targetEntryId, "targetEntryId");
+
+  // Verb-layer existence + kind check on every resolves_entry_ids[].
+  // resolves_entry_ids lives in JSONB so substrate FKs cannot reach
+  // it. Without this loop, an agent could claim a revision resolved
+  // objections that don't exist or belong to another project —
+  // directly weakening challenge → revision traceability.
+  //
+  // Restrict allowed kinds to 'review' and 'import' (imports may
+  // carry challenges from outside Council per principal-mediated
+  // import semantics; reviews are the canonical case). 'draft' /
+  // 'memo' / 'directive' / 'revision' do NOT make sense as resolves
+  // targets; rejecting them up front catches mistyped agent prompts.
+  for (let i = 0; i < resolvesEntryIds.length; i++) {
+    await assertEntryInProject(
+      db,
+      resolvesEntryIds[i]!,
+      projectId,
+      `structuredJson.resolves_entry_ids[${i}]`,
+      { allowedKinds: ["review", "import"] as const },
+    );
+  }
 
   const enrichedStructured: Record<string, unknown> = {
     ...structured,
