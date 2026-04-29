@@ -141,7 +141,16 @@ function registerHandoff(
     },
     withMcpErrorHandling(async (args: Record<string, unknown>) => {
       const out: HandoffPack = await packHandoff(db, ctx, args);
-      return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
+      // C3 wire shape: markdown is the agent-display text;
+      // structuredContent carries the full pack for programmatic
+      // consumption (e.g. /council web rendering, post-closure
+      // memo emit in C5).
+      return {
+        content: [{ type: "text" as const, text: out.markdown }],
+        structuredContent: {
+          ...(out as unknown as Record<string, unknown>),
+        },
+      };
     }),
   );
 }
