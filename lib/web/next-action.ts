@@ -89,7 +89,15 @@ export function promptForMemo(input: NextActionInput): string {
     .join("\n");
 }
 
-export function promptForEnd(input: NextActionInput): string {
+export function promptForEnd(
+  input: NextActionInput & { closeUrl?: string },
+): string {
+  const closeLine = input.closeUrl
+    ? `Then tell the principal to open the close page: ${input.closeUrl}\n` +
+      "(prefix with COUNCIL_API_BASE_URL when printing — e.g.,\n" +
+      `\`http://localhost:3000${input.closeUrl}\`).`
+    : "After `council.propose_close` lands, the principal will approve or\n" +
+      "overrule on the close page.";
   return [
     `You are ${input.viewerName} in council \`${input.projectKey}\`.`,
     "",
@@ -110,9 +118,7 @@ export function promptForEnd(input: NextActionInput): string {
     "  - currentCut",
     "  - whatWouldReopen  (REQUIRED — use 'final_no_reopen' for hard close)",
     "",
-    "After your `council.propose_close` lands, the council enters",
-    "`awaiting_principal_ruling`. The principal will approve or",
-    "overrule on the close page.",
+    closeLine,
     note(input.note),
   ]
     .filter(Boolean)

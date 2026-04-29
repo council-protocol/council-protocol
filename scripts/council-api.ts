@@ -39,6 +39,7 @@ main().catch((err) => {
 async function main(): Promise<void> {
   const { getDb } = await import("@/lib/db/client");
   const { handleCommandRequest } = await import("@/lib/web/api-command");
+  const { handleCloseRequest } = await import("@/lib/web/api-close");
   const db = getDb();
 
   const port = Number(process.env.COUNCIL_API_PORT ?? "3000");
@@ -48,18 +49,22 @@ async function main(): Promise<void> {
 
   const server = createServer(
     async (req: IncomingMessage, res: ServerResponse) => {
-      // Only the command bridge is mounted; everything else is 404.
-      if (req.url !== "/api/command") {
+      const pathname = (req.url ?? "/").split("?")[0]!;
+      try {
+        if (pathname === "/api/command") {
+          await handleCommandRequest(req, res, db);
+          return;
+        }
+        if (pathname === "/close" || pathname.startsWith("/close/")) {
+          await handleCloseRequest(req, res, db);
+          return;
+        }
         res.statusCode = 404;
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify({ error: "not_found", path: req.url }));
-        return;
-      }
-      try {
-        await handleCommandRequest(req, res, db);
       } catch (err) {
-        // Defensive — handleCommandRequest catches its own errors;
-        // this is for crashes in the wrapper itself.
+        // Defensive — handlers catch their own errors; this is for
+        // crashes in the wrapper itself.
         if (!res.headersSent) {
           res.statusCode = 500;
           res.setHeader("Content-Type", "application/json");
@@ -75,10 +80,12 @@ async function main(): Promise<void> {
   );
 
   // Bind localhost-only — refuse external connections at the network
-  // layer too. (The handler ALSO checks the host header.)
+  // layer too. (The handlers ALSO check the host header.)
   server.listen(port, "127.0.0.1", () => {
     process.stderr.write(
-      `[council-api] listening on http://127.0.0.1:${port}/api/command\n`,
+      `[council-api] listening on http://127.0.0.1:${port}\n` +
+        "  POST /api/command   (slash-command bridge)\n" +
+        "  GET  /close/:id     (principal closure page)\n",
     );
   });
 

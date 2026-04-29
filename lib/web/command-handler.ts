@@ -102,6 +102,11 @@ export type HandlerResponse =
       kind: "ended";
       projectKey: string;
       nextActionPrompt: string;
+      /** Path to the close page on the same /api/command host.
+       *  Slash-command body composes the absolute URL by prefixing
+       *  COUNCIL_API_BASE_URL. Spec §11 conformance test #4: end must
+       *  link the close page; no blind commit. */
+      closeUrl: string;
     }
   | { ok: false; error: string; hint?: string };
 
@@ -439,11 +444,13 @@ async function handleEnd(
     },
   });
 
+  const closeUrl = `/close/${proj.id}`;
   const viewerName = input.alias ?? input.agentLabel ?? "current agent";
   const prompt = promptForEnd({
     projectKey: proj.key,
     viewerName,
     note,
+    closeUrl,
   });
 
   return {
@@ -451,6 +458,7 @@ async function handleEnd(
     kind: "ended",
     projectKey: proj.key,
     nextActionPrompt: prompt,
+    closeUrl,
   };
 }
 

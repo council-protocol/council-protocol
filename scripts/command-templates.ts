@@ -97,8 +97,9 @@ Parse the JSON. Branch on \`kind\`:
   \`council.memo\` / \`council.propose_close\`) per the prompt
   instructions.
 - \`ended\` → EXECUTE \`nextActionPrompt\` (synthesize memo + propose
-  closure). After \`council.propose_close\` lands, tell the principal
-  to open the close page (URL printed by C5).
+  closure). After \`council.propose_close\` lands, print the close
+  page URL by prefixing the response's \`closeUrl\` with
+  \`$BASE_URL\` and tell the principal to open it.
 - \`{ ok: false, error, hint }\` → print error and hint, stop.
 
 ## Hard rules
