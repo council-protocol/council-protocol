@@ -1,5 +1,5 @@
 {
-  "id": "11f3f0bf-071c-4be4-9b1b-28f7274a9880",
+  "id": "00a89f01-1058-4daa-946c-fafee1fe3215",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -269,7 +269,7 @@
             "id",
             "project_id"
           ],
-          "onDelete": "set null",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },
@@ -281,9 +281,9 @@
           "name": "decision_principal_approval_requires_principal_actor",
           "value": "(\"decision\".\"kind\" = 'principal_approved' AND \"decision\".\"actor_kind\" = 'principal')\n          OR \"decision\".\"kind\" = 'agent_provisional'"
         },
-        "decision_closure_type_required_on_principal_approval": {
-          "name": "decision_closure_type_required_on_principal_approval",
-          "value": "(\"decision\".\"kind\" = 'principal_approved' AND \"decision\".\"closure_type\" IS NOT NULL)\n          OR \"decision\".\"kind\" = 'agent_provisional'"
+        "decision_closure_type_matches_kind": {
+          "name": "decision_closure_type_matches_kind",
+          "value": "(\"decision\".\"kind\" = 'principal_approved' AND \"decision\".\"closure_type\" IS NOT NULL)\n          OR (\"decision\".\"kind\" = 'agent_provisional' AND \"decision\".\"closure_type\" IS NULL)"
         }
       },
       "isRLSEnabled": false
@@ -445,7 +445,7 @@
             "id",
             "project_id"
           ],
-          "onDelete": "set null",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "entry_target_same_project_fk": {
@@ -460,7 +460,7 @@
             "id",
             "project_id"
           ],
-          "onDelete": "set null",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         }
       },

@@ -198,7 +198,7 @@ describe("C1 substrate — closure_type CHECK (invariant #5: overrule audit)", (
     }
     expect(caught).toBeDefined();
     expect(describeError(caught)).toMatch(
-      /decision_closure_type_required_on_principal_approval/,
+      /decision_closure_type_matches_kind/,
     );
   });
 
@@ -386,6 +386,199 @@ describe("C1 substrate — same-project FKs (invariant #7)", () => {
     expect(describeError(caught)).toMatch(
       /decision_target_same_project_fk|foreign key/i,
     );
+  });
+});
+
+describe("C1 substrate — closure_type symmetry (proposals are not closures)", () => {
+  it("rejects agent_provisional decision with closure_type='normal'", async () => {
+    const { user, agent } = await seedUserAndAgent();
+    const project = await seedProject(user.id);
+
+    let caught: unknown;
+    try {
+      await db.insert(schema.decision).values({
+        projectId: project.id,
+        actorId: agent.id,
+        actorKind: "delegate",
+        kind: "agent_provisional",
+        whatWouldReopen: "test",
+        closureType: "normal", // NOT allowed on a proposal
+      });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeDefined();
+    expect(describeError(caught)).toMatch(
+      /decision_closure_type_matches_kind/,
+    );
+  });
+
+  it("rejects agent_provisional decision with closure_type='overrule'", async () => {
+    const { user, agent } = await seedUserAndAgent();
+    const project = await seedProject(user.id);
+
+    let caught: unknown;
+    try {
+      await db.insert(schema.decision).values({
+        projectId: project.id,
+        actorId: agent.id,
+        actorKind: "delegate",
+        kind: "agent_provisional",
+        whatWouldReopen: "test",
+        closureType: "overrule",
+      });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeDefined();
+    expect(describeError(caught)).toMatch(
+      /decision_closure_type_matches_kind/,
+    );
+  });
+});
+
+describe("C1 substrate — referenced-entry deletion is RESTRICTED", () => {
+  // Same-project composite FKs use ON DELETE RESTRICT (not SET NULL)
+  // because the FK includes project_id (NOT NULL). Postgres SET NULL
+  // would attempt to null project_id and fail; more importantly,
+  // entries are append-only audit and a referenced row should not
+  // silently lose its parent.
+
+  it("rejects DELETE on an entry that is parent_entry_id of another entry", async () => {
+    const { user, agent } = await seedUserAndAgent();
+    const project = await seedProject(user.id);
+
+    const [parent] = await db
+      .insert(schema.entry)
+      .values({
+        projectId: project.id,
+        actorId: agent.id,
+        actorKind: "delegate",
+        kind: "draft",
+        body: "parent",
+      })
+      .returning();
+    await db.insert(schema.entry).values({
+      projectId: project.id,
+      actorId: agent.id,
+      actorKind: "delegate",
+      kind: "revision",
+      body: "child",
+      parentEntryId: parent!.id,
+    });
+
+    let caught: unknown;
+    try {
+      await db
+        .delete(schema.entry)
+        .where(eq(schema.entry.id, parent!.id));
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeDefined();
+    expect(describeError(caught)).toMatch(
+      /entry_parent_same_project_fk|foreign key|violates/i,
+    );
+  });
+
+  it("rejects DELETE on an entry that is target_entry_id of another entry", async () => {
+    const { user, agent } = await seedUserAndAgent();
+    const project = await seedProject(user.id);
+
+    const [target] = await db
+      .insert(schema.entry)
+      .values({
+        projectId: project.id,
+        actorId: agent.id,
+        actorKind: "delegate",
+        kind: "draft",
+        body: "target",
+      })
+      .returning();
+    await db.insert(schema.entry).values({
+      projectId: project.id,
+      actorId: agent.id,
+      actorKind: "delegate",
+      kind: "review",
+      body: "challenger",
+      targetEntryId: target!.id,
+    });
+
+    let caught: unknown;
+    try {
+      await db
+        .delete(schema.entry)
+        .where(eq(schema.entry.id, target!.id));
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeDefined();
+    expect(describeError(caught)).toMatch(
+      /entry_target_same_project_fk|foreign key|violates/i,
+    );
+  });
+
+  it("rejects DELETE on an entry that is target_entry_id of a decision", async () => {
+    const { user, agent } = await seedUserAndAgent();
+    const project = await seedProject(user.id);
+
+    const [target] = await db
+      .insert(schema.entry)
+      .values({
+        projectId: project.id,
+        actorId: agent.id,
+        actorKind: "delegate",
+        kind: "draft",
+        body: "decision target",
+      })
+      .returning();
+    await db.insert(schema.decision).values({
+      projectId: project.id,
+      actorId: agent.id,
+      actorKind: "delegate",
+      kind: "agent_provisional",
+      whatWouldReopen: "test",
+      targetEntryId: target!.id,
+    });
+
+    let caught: unknown;
+    try {
+      await db
+        .delete(schema.entry)
+        .where(eq(schema.entry.id, target!.id));
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeDefined();
+    expect(describeError(caught)).toMatch(
+      /decision_target_same_project_fk|foreign key|violates/i,
+    );
+  });
+
+  it("permits DELETE on an entry that is NOT referenced by anything", async () => {
+    const { user, agent } = await seedUserAndAgent();
+    const project = await seedProject(user.id);
+
+    const [orphan] = await db
+      .insert(schema.entry)
+      .values({
+        projectId: project.id,
+        actorId: agent.id,
+        actorKind: "delegate",
+        kind: "draft",
+        body: "orphan",
+      })
+      .returning();
+
+    await db
+      .delete(schema.entry)
+      .where(eq(schema.entry.id, orphan!.id));
+
+    const remaining = await db
+      .select()
+      .from(schema.entry)
+      .where(eq(schema.entry.id, orphan!.id));
+    expect(remaining).toHaveLength(0);
   });
 });
 

@@ -30,8 +30,8 @@ CREATE TABLE "decision" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "decision_principal_approval_requires_principal_actor" CHECK (("decision"."kind" = 'principal_approved' AND "decision"."actor_kind" = 'principal')
           OR "decision"."kind" = 'agent_provisional'),
-	CONSTRAINT "decision_closure_type_required_on_principal_approval" CHECK (("decision"."kind" = 'principal_approved' AND "decision"."closure_type" IS NOT NULL)
-          OR "decision"."kind" = 'agent_provisional')
+	CONSTRAINT "decision_closure_type_matches_kind" CHECK (("decision"."kind" = 'principal_approved' AND "decision"."closure_type" IS NOT NULL)
+          OR ("decision"."kind" = 'agent_provisional' AND "decision"."closure_type" IS NULL))
 );
 --> statement-breakpoint
 CREATE TABLE "entry" (
@@ -77,11 +77,11 @@ CREATE TABLE "users" (
 ALTER TABLE "agent_identity" ADD CONSTRAINT "agent_identity_owner_user_id_users_id_fk" FOREIGN KEY ("owner_user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "decision" ADD CONSTRAINT "decision_project_id_project_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."project"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "decision" ADD CONSTRAINT "decision_actor_id_agent_identity_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."agent_identity"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "decision" ADD CONSTRAINT "decision_target_same_project_fk" FOREIGN KEY ("target_entry_id","project_id") REFERENCES "public"."entry"("id","project_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "decision" ADD CONSTRAINT "decision_target_same_project_fk" FOREIGN KEY ("target_entry_id","project_id") REFERENCES "public"."entry"("id","project_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "entry" ADD CONSTRAINT "entry_project_id_project_id_fk" FOREIGN KEY ("project_id") REFERENCES "public"."project"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "entry" ADD CONSTRAINT "entry_actor_id_agent_identity_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."agent_identity"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "entry" ADD CONSTRAINT "entry_parent_same_project_fk" FOREIGN KEY ("parent_entry_id","project_id") REFERENCES "public"."entry"("id","project_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "entry" ADD CONSTRAINT "entry_target_same_project_fk" FOREIGN KEY ("target_entry_id","project_id") REFERENCES "public"."entry"("id","project_id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "entry" ADD CONSTRAINT "entry_parent_same_project_fk" FOREIGN KEY ("parent_entry_id","project_id") REFERENCES "public"."entry"("id","project_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "entry" ADD CONSTRAINT "entry_target_same_project_fk" FOREIGN KEY ("target_entry_id","project_id") REFERENCES "public"."entry"("id","project_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "project" ADD CONSTRAINT "project_principal_user_id_users_id_fk" FOREIGN KEY ("principal_user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "agent_identity_owner_hybrid_uniq" ON "agent_identity" USING btree ("owner_user_id") WHERE "agent_identity"."kind" = 'hybrid';--> statement-breakpoint
 CREATE UNIQUE INDEX "agent_identity_owner_kind_label_uniq" ON "agent_identity" USING btree ("owner_user_id","label") WHERE "agent_identity"."kind" = 'llm_agent';--> statement-breakpoint

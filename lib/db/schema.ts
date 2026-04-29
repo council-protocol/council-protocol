@@ -147,12 +147,6 @@ export const project = pgTable(
       t.principalUserId,
       t.key,
     ),
-    // Composite-FK target: entry.project_id + entry.parent_entry_id
-    // resolve to the same project. We need (id, principal_user_id) — but
-    // entry references project_id, not principal_user_id, so the
-    // composite key on entry is (project_id, id) → project(id, id) which
-    // collapses to (id). Instead, the composite same-project FK lives on
-    // entry → entry. project just needs id as PK (already).
   }),
 );
 
@@ -196,17 +190,22 @@ export const entry = pgTable(
     idProjectUniq: unique("entry_id_project_uniq").on(t.id, t.projectId),
     // parent_entry_id + project_id refers to entry(id, project_id).
     // Enforces: parent must live in the same project as this entry.
+    // ON DELETE RESTRICT (not SET NULL): the FK includes project_id,
+    // which is NOT NULL — Postgres SET NULL would try to null both
+    // columns and fail. Entries are append-only audit; deleting a
+    // referenced entry is an error, not a silent re-parent.
     parentSameProject: foreignKey({
       columns: [t.parentEntryId, t.projectId],
       foreignColumns: [t.id, t.projectId],
       name: "entry_parent_same_project_fk",
-    }).onDelete("set null"),
-    // target_entry_id + project_id same-project enforcement.
+    }).onDelete("restrict"),
+    // target_entry_id + project_id same-project enforcement; same
+    // RESTRICT reasoning as parent above.
     targetSameProject: foreignKey({
       columns: [t.targetEntryId, t.projectId],
       foreignColumns: [t.id, t.projectId],
       name: "entry_target_same_project_fk",
-    }).onDelete("set null"),
+    }).onDelete("restrict"),
     // Hot path: list a project's entries newest-first.
     projectCreatedIdx: index("entry_project_created_idx").on(
       t.projectId,
@@ -265,24 +264,30 @@ export const decision = pgTable(
   },
   (t) => ({
     // Same-project enforcement: target_entry_id must be in this project.
+    // ON DELETE RESTRICT — composite FK includes project_id (NOT NULL),
+    // and decisions are audit records that should never silently lose
+    // their target.
     targetSameProject: foreignKey({
       columns: [t.targetEntryId, t.projectId],
       foreignColumns: [entry.id, entry.projectId],
       name: "decision_target_same_project_fk",
-    }).onDelete("set null"),
+    }).onDelete("restrict"),
     // Principal-supremacy invariant: only principal actors may close.
     principalApprovalRequiresPrincipalActor: check(
       "decision_principal_approval_requires_principal_actor",
       sql`(${t.kind} = 'principal_approved' AND ${t.actorKind} = 'principal')
           OR ${t.kind} = 'agent_provisional'`,
     ),
-    // closure_type must be set on principal_approved (audit trail
-    // visibility for normal vs overrule); nullable on agent_provisional
-    // because proposals are not closures.
-    closureTypeRequiredOnApproval: check(
-      "decision_closure_type_required_on_principal_approval",
+    // Closure-type symmetry on the kind axis:
+    //   principal_approved  ⇒  closure_type IS NOT NULL
+    //   agent_provisional   ⇒  closure_type IS NULL
+    // A proposal is structurally not a closure; it must not pre-stamp a
+    // closure shape. This blocks delegate agents from sneaking
+    // closure-shaped state through the proposal path.
+    closureTypeMatchesKind: check(
+      "decision_closure_type_matches_kind",
       sql`(${t.kind} = 'principal_approved' AND ${t.closureType} IS NOT NULL)
-          OR ${t.kind} = 'agent_provisional'`,
+          OR (${t.kind} = 'agent_provisional' AND ${t.closureType} IS NULL)`,
     ),
     // Hot path: latest decision for a project.
     projectCreatedIdx: index("decision_project_created_idx").on(
