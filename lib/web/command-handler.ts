@@ -561,7 +561,8 @@ async function handleEnd(
     lines.push(`Warning: ${result.memoFileWarning}`);
   } else if (result.memoFile) {
     lines.push("");
-    lines.push(`Memo: ${result.memoFile}`);
+    lines.push(`Memo saved: ${result.memoFile}`);
+    lines.push("Fresh handoff is compacted; future agents inherit the survived state.");
   }
   return {
     ok: true,

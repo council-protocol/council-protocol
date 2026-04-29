@@ -145,6 +145,12 @@ export function renderHandoffMarkdown(p: MarkdownPack): string {
     lines.push("");
   }
 
+  lines.push("## On-record mirror");
+  lines.push("");
+  lines.push(`- Context notes: ${p.recentNotes.length}`);
+  lines.push(`- Last note: ${describeLatestNote(p.recentNotes[0] ?? null)}`);
+  lines.push("");
+
   if (p.recentNotes.length > 0) {
     lines.push("## Recent context");
     lines.push("");
@@ -199,6 +205,29 @@ export function renderHandoffMarkdown(p: MarkdownPack): string {
 const NOTE_BODY_RENDER_BUDGET = 400;
 
 function formatNoteLine(e: EntryRow): string {
+  const meta = noteMeta(e);
+  const summary = e.bodySummary?.trim();
+  let text: string;
+  if (summary) {
+    text = summary;
+  } else {
+    const body = e.body.replace(/\s+/g, " ").trim();
+    text =
+      body.length > NOTE_BODY_RENDER_BUDGET
+        ? body.slice(0, NOTE_BODY_RENDER_BUDGET).trimEnd() + "…"
+        : body;
+  }
+  return `- ${meta.tag ? meta.tag + " " : ""}(${meta.speaker}) ${text}`;
+}
+
+function describeLatestNote(e: EntryRow | null): string {
+  if (!e) return "(none yet)";
+  const meta = noteMeta(e);
+  const prefix = meta.tag ? `${meta.tag} ` : "";
+  return `${prefix}(${meta.speaker}) · ${formatDate(e.createdAt)}`;
+}
+
+function noteMeta(e: EntryRow): { speaker: string; tag: string } {
   const sj = e.structuredJson as Record<string, unknown> | null;
   const speaker =
     typeof sj?.["speaker_alias"] === "string" && sj["speaker_alias"]
@@ -214,19 +243,7 @@ function formatNoteLine(e: EntryRow): string {
       : noteType === "agent_utterance"
         ? "[agent]"
         : "";
-
-  const summary = e.bodySummary?.trim();
-  let text: string;
-  if (summary) {
-    text = summary;
-  } else {
-    const body = e.body.replace(/\s+/g, " ").trim();
-    text =
-      body.length > NOTE_BODY_RENDER_BUDGET
-        ? body.slice(0, NOTE_BODY_RENDER_BUDGET).trimEnd() + "…"
-        : body;
-  }
-  return `- ${tag ? tag + " " : ""}(${speaker}) ${text}`;
+  return { speaker, tag };
 }
 
 function describeViewer(v: ViewerForRender): string {

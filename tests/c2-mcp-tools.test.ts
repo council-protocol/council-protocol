@@ -161,6 +161,12 @@ describe("council.handoff", () => {
       expect(sc.entries).toEqual([]);
       expect(sc.decisions).toEqual([]);
       expect(sc.latestDecision).toBeNull();
+      const md = (
+        result as { content: Array<{ type: string; text: string }> }
+      ).content.find((c) => c.type === "text")?.text ?? "";
+      expect(md).toContain("## On-record mirror");
+      expect(md).toContain("Context notes: 0");
+      expect(md).toContain("Last note: (none yet)");
     } finally {
       await close();
     }
@@ -1097,6 +1103,9 @@ describe("council.note", () => {
       const md = (
         handoff as { content: Array<{ type: string; text: string }> }
       ).content.find((c) => c.type === "text")?.text ?? "";
+      expect(md).toContain("## On-record mirror");
+      expect(md).toContain("Context notes: 8");
+      expect(md).toContain("Last note: [agent] (claude-code)");
       // All 7 short notes are present.
       for (let i = 0; i < 7; i++) {
         expect(md).toContain(`note ${i}`);
@@ -1153,6 +1162,9 @@ describe("council.note", () => {
       const md = (
         handoff as { content: Array<{ type: string; text: string }> }
       ).content.find((c) => c.type === "text")?.text ?? "";
+      expect(md).toContain("## On-record mirror");
+      expect(md).toContain("Context notes: 2");
+      expect(md).toContain("Last note: [agent] (claude-code)");
       expect(md).toContain("## Recent context");
       expect(md).toContain("[principal] (principal) first note");
       expect(md).toContain("[agent] (claude-code) second note");

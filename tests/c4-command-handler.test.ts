@@ -560,6 +560,8 @@ describe("C4 handler — /council end", () => {
       expect(r.markdown).toContain("Council `active` closed");
       expect(r.markdown).toContain("adopt option B");
       expect(r.markdown).toContain("principal rationale recorded");
+      expect(r.markdown).toContain("Memo saved:");
+      expect(r.markdown).toContain("Fresh handoff is compacted");
       expect(r.decisionId).toMatch(
         /^[0-9a-f-]{36}$/i,
       );
