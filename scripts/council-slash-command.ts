@@ -34,6 +34,13 @@ type HandlerResponse =
       nextActionPrompt: string;
     }
   | { ok: true; kind: "alias_set"; windowId: string; alias: string }
+  | {
+      ok: true;
+      kind: "ended";
+      projectKey: string;
+      decisionId: string;
+      markdown: string;
+    }
   | { ok: false; error: string; hint?: string }
   | { error: string; hint?: string; message?: string };
 
@@ -283,6 +290,9 @@ function printResponse(response: HandlerResponse, baseUrl: string): void {
         return;
       case "agent_action":
         printNextAction(response.nextActionPrompt);
+        return;
+      case "ended":
+        console.log(response.markdown);
         return;
     }
   }

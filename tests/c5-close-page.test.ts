@@ -549,15 +549,14 @@ describe("C5 close page — POST /close/:id (validation)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// /council end → end-check, not close-page handoff
+// /council end → direct principal closure (spec §5.6 revised)
 // ---------------------------------------------------------------------------
 
-describe("C5 — /council end does not push the close page", () => {
-  it("returns an end-check prompt without closeUrl", async () => {
+describe("C5 — /council end records principal_approved directly", () => {
+  it("writes a principal_approved decision and clears the pointer; no closeUrl in response", async () => {
     const principal = await seedPrincipal();
-    const project = await seedProject(principal.id, "c5-end-link");
+    const project = await seedProject(principal.id, "c5-end-direct");
     const agent = await seedAgent(principal.id);
-    // Council needs at least one substantive entry for /council end.
     await db.insert(schema.entry).values({
       projectId: project.id,
       actorId: agent.id,
@@ -566,7 +565,6 @@ describe("C5 — /council end does not push the close page", () => {
       body: "first draft",
       structuredJson: { claims: ["x"] },
     });
-    // Set the active-project pointer so /council end resolves.
     writeFileSync(join(stateDir, "current-project"), project.id, "utf8");
 
     const r = await fetch(`${baseUrl}/api/command`, {
@@ -580,12 +578,26 @@ describe("C5 — /council end does not push the close page", () => {
     expect(r.status).toBe(200);
     const json = (await r.json()) as Record<string, unknown>;
     expect(json.ok).toBe(true);
-    expect(json.kind).toBe("agent_action");
+    expect(json.kind).toBe("ended");
     expect(json).not.toHaveProperty("closeUrl");
-    expect(json.nextActionPrompt as string).toContain("ready_to_end");
-    expect(json.nextActionPrompt as string).toContain(
-      "Do not call `council.propose_close`",
-    );
-    expect(json.nextActionPrompt as string).not.toContain("/close/");
+    expect(json).toHaveProperty("decisionId");
+    expect(json.markdown as string).toContain("Council `c5-end-direct` closed");
+
+    // principal_approved row exists with actorKind=principal.
+    const rows = await db
+      .select()
+      .from(schema.decision)
+      .where(
+        and(
+          eq(schema.decision.projectId, project.id),
+          eq(schema.decision.kind, "principal_approved"),
+        ),
+      );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.actorKind).toBe("principal");
+    expect(rows[0]!.closureType).toBe("normal");
+
+    // Pointer cleared so the next /council "..." starts cleanly.
+    expect(readFileSync(join(stateDir, "current-project"), "utf8")).toBe("");
   });
 });

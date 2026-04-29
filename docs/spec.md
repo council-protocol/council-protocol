@@ -270,10 +270,28 @@ report that the directive is for `<alias>` and stand by.
 
 ## 5.6 `/council end`
 
-Ends debate, asks the current agent to synthesize recorded entries,
-and produces an agent_provisional closure proposal.
+Records principal_approved closure directly. The chair said "end" from
+a localhost-trusted agent window with the principal email — that is
+the same trust level the close page uses, so no separate web round
+trip is required to commit.
 
-It does not write principal approval.
+Behavior:
+
+- prefill closure fields from the latest agent_provisional decision
+  if one exists, else from the handoff state-projection
+- `whatWouldReopen` falls back to `final_no_reopen` so the principal
+  isn't forced to type one to close
+- optional `note` becomes the decision's `rationale`
+- `closure_type` defaults to `normal`; overrule is reachable only
+  through the close page (kept intentionally rare)
+- best-effort write `~/.council/sessions/<projectKey>/memo.md`
+- clear the active-project pointer so the next `/council "..."`
+  starts cleanly
+
+The DB CHECK (`decision_principal_approval_requires_principal_actor`)
+still enforces `actor_kind='principal'` on the row. Delegate agents
+calling `council.propose_close` continue to write only
+`agent_provisional` (Spec §11 #1 / #2 unchanged).
 
 If no meaningful entries exist, refuse with:
 
@@ -529,20 +547,27 @@ After closure, future agents inherit the compact survived state.
 
 # 10. Local Web Surface
 
-The only required visual web page in MVP:
+The optional visual web page in MVP:
 
 ```text
 /close/:id
 ```
 
-Required behavior:
+`/council end` is the canonical closure path (§5.6). The close page
+exists for the case where the principal wants to **edit prefilled
+fields before recording** or **mark the closure as overrule**. Both
+paths share the same submission core (`submitClose`) and write the
+same principal_approved row, so the substrate guarantees are
+identical.
+
+Required behavior (when the principal does open the page):
 
 - cross-principal guard
 - principal-only local session token or equivalent local guard
 - show current handoff markdown above form
 - prefill from latest agent_provisional decision
 - allow principal edits
-- support normal closure and overrule closure
+- support normal closure and visible overrule closure
 - require what-would-reopen
 - call the same principal-closure validation path
 - best-effort write a final memo file:
@@ -558,7 +583,8 @@ write this file must not block principal closure; the close page should
 surface a warning after the decision is saved.
 
 Agents cannot approve through MCP and cannot call close-page approval
-endpoints as delegates.
+endpoints as delegates. The DB CHECK enforces this regardless of which
+closure path (CLI or web) the principal uses.
 
 # 11. Conformance Tests
 
@@ -566,9 +592,12 @@ Minimum automated tests:
 
 1. Delegate cannot write principal_approved closure.
 2. Agent consensus cannot become principal closure.
-3. `/council end` creates an end-check directive, not closure.
-4. `/council end` does not open or link the close page.
-5. Close page can record normal closure and visible overrule closure.
+3. `/council end` writes a principal_approved decision directly,
+   defaulting closure_type to normal and prefilling from the latest
+   agent_provisional.
+4. `/council end` clears `~/.council/current-project` after closure.
+5. Close page can record normal closure and visible overrule closure
+   when the principal chooses to edit fields before committing.
 6. Handoff includes do-not-relitigate and what-would-reopen after closure.
 7. Fresh agent resume can answer the five state questions.
 8. Claude and Codex actor labels are distinct.
@@ -597,7 +626,10 @@ Pass criteria:
 - Hui starts the council from an agent window.
 - Claude and Codex both contribute through short commands.
 - No UUIDs, JSON, or raw MCP calls appear in the user path.
-- Principal can close normally or overrule in under 30 seconds.
+- The principal never has to type or click a UUID/URL just to close.
+  `/council end` is the closure path; the close page is opt-in for
+  edit/overrule.
+- Principal can close normally in under 30 seconds.
 - Hui does not feel like he is maintaining the ledger manually.
 - Fresh agent reads handoff and correctly explains:
   - what survived

@@ -35,18 +35,19 @@ import {
 import {
   readCurrentProjectId,
   writeCurrentProjectId,
+  clearCurrentProjectId,
   setAlias,
 } from "./state-files";
 import {
   promptForRespond,
   promptForMemo,
-  promptForEnd,
   promptForStart,
   promptForDirectiveAck,
 } from "./next-action";
 import { project, decision } from "@/lib/db/schema";
 import { submitEntry } from "@/lib/mcp/internal/entries";
 import { packHandoff } from "@/lib/mcp/tools/handoff";
+import { submitClose, type CloseFormInput } from "./close-page";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -96,6 +97,18 @@ export type HandlerResponse =
       kind: "alias_set";
       windowId: string;
       alias: string;
+    }
+  | {
+      ok: true;
+      kind: "ended";
+      projectKey: string;
+      /** id of the principal_approved decision row written. */
+      decisionId: string;
+      /** Short confirmation markdown for the agent to print verbatim.
+       *  No closeUrl — /council end IS the closure path now; the close
+       *  page (C5) is the optional edit/overrule UI, not a required
+       *  step. Spec §5.6 + §11 #4 (revised). */
+      markdown: string;
     }
   | { ok: false; error: string; hint?: string };
 
@@ -411,8 +424,7 @@ async function handleEnd(
   const proj = await requireActiveProject(input);
   if ("ok" in proj) return proj;
 
-  // Verify the council has at least one substantive entry. Spec §5.6
-  // refuses end-on-empty with the fixed copy.
+  // Refuse on empty council (spec §5.6 fixed copy).
   const ctx = await buildPrincipalWebContext(input.db, input.principal);
   const pack = await packHandoff(input.db, ctx, { projectId: proj.id });
   const substantive = pack.entries.filter((e) => e.kind !== "directive");
@@ -424,36 +436,84 @@ async function handleEnd(
     };
   }
 
-  // Write an end-check directive. This is intentionally not closure:
-  // `/council end` asks each manually-selected agent window whether
-  // the council is ready to end. It must not ask the current agent to
-  // propose closure or print a close-page URL.
-  await submitEntry(input.db, ctx, {
-    projectId: proj.id,
-    kind: "directive",
-    body:
-      note ??
-      "End check: Are we ready to end this council? Answer ready_to_end or not_ready_to_end with blockers.",
-    structuredJson: {
-      directive_type: "end_check",
-      directive_target: null,
-      window_id: input.windowId,
-    },
-  });
+  // /council end IS the principal closure path (spec §5.6 revised).
+  // The principal said "end" from a localhost-trusted agent window
+  // with their email; the same trust level the close page used.
+  // Write principal_approved directly — no readiness-check, no web
+  // round-trip required. The close page (C5) remains as the optional
+  // edit/overrule UI for the case where the principal wants to adjust
+  // prefilled fields.
+  //
+  // Defaults: prefill from the latest agent_provisional decision when
+  // present, otherwise from the handoff projection. whatWouldReopen
+  // falls back to "final_no_reopen" so the principal isn't forced to
+  // type one to close. closure_type = normal — overrule is reachable
+  // only via the close page (kept intentionally rare).
+  const provisional =
+    pack.decisions.find((d) => d.kind === "agent_provisional") ?? null;
 
-  const viewerName = input.alias ?? input.agentLabel ?? "current agent";
-  const prompt = promptForEnd({
-    projectId: proj.id,
-    projectKey: proj.key,
-    viewerName,
-    note,
-  });
+  const surviving = provisional?.endorsedPoints ?? pack.endorsedPoints;
+  const rejected = provisional?.rejectedPoints ?? pack.rejectedPoints;
+  const unresolved = provisional?.unresolvedPoints ?? pack.unresolvedPoints;
+  const dnr = provisional?.doNotRelitigate ?? pack.doNotRelitigate;
+  const currentCut = provisional?.currentCut ?? pack.currentCut ?? "";
+  const whatWouldReopen =
+    provisional?.whatWouldReopen?.trim() ||
+    pack.whatWouldReopen?.trim() ||
+    "final_no_reopen";
+  const rationale = (note ?? provisional?.rationale ?? "").trim();
 
+  const form: CloseFormInput = {
+    endorsedPoints: surviving.join("\n"),
+    rejectedPoints: rejected.join("\n"),
+    unresolvedPoints: unresolved.join("\n"),
+    doNotRelitigate: dnr.join("\n"),
+    currentCut,
+    whatWouldReopen,
+    rationale,
+    closureType: "normal",
+  };
+
+  const result = await submitClose(input.db, input.principal, proj.id, form);
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
+  // Clear the active-project pointer — once a council is closed the
+  // principal should be free to start the next topic without §5.1
+  // "active council exists" friction.
+  clearCurrentProjectId();
+
+  // Confirmation markdown the agent prints verbatim. Keep it short
+  // and avoid UUIDs (spec §12 disqualifying feel).
+  const lines: string[] = [];
+  lines.push(`Council \`${proj.key}\` closed (normal).`);
+  if (rationale) {
+    lines.push("");
+    lines.push(`Rationale: ${rationale}`);
+  }
+  if (surviving.length > 0) {
+    lines.push("");
+    lines.push("Survived:");
+    for (const s of surviving) lines.push(`  - ${s}`);
+  }
+  if (whatWouldReopen !== "final_no_reopen") {
+    lines.push("");
+    lines.push(`What would reopen: ${whatWouldReopen}`);
+  }
+  if (result.memoFileWarning) {
+    lines.push("");
+    lines.push(`Warning: ${result.memoFileWarning}`);
+  } else if (result.memoFile) {
+    lines.push("");
+    lines.push(`Memo: ${result.memoFile}`);
+  }
   return {
     ok: true,
-    kind: "agent_action",
+    kind: "ended",
     projectKey: proj.key,
-    nextActionPrompt: prompt,
+    decisionId: result.decisionId,
+    markdown: lines.join("\n"),
   };
 }
 

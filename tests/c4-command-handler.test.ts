@@ -467,7 +467,7 @@ describe("C4 handler — /council end", () => {
     }
   });
 
-  it("writes an end-check directive when there are substantive entries", async () => {
+  it("writes principal_approved directly + clears the pointer when there are substantive entries (spec §5.6 revised)", async () => {
     const principal = await seedPrincipal();
     const start = await handleCommand(
       input({ kind: "start", topic: "active" }, principal),
@@ -475,40 +475,89 @@ describe("C4 handler — /council end", () => {
     if (!start.ok || start.kind !== "session_started") throw new Error("start failed");
 
     // Manually insert a draft so the council is non-empty.
-    const [draft] = await db
+    const agent = await seedAgent(principal.id);
+    await db
       .insert(schema.entry)
       .values({
         projectId: start.projectId,
-        actorId: (await seedAgent(principal.id)).id,
+        actorId: agent.id,
         actorKind: "delegate",
         kind: "draft",
         body: "first draft",
         structuredJson: { claims: ["a"] },
-      })
-      .returning();
-    expect(draft).toBeDefined();
+      });
+
+    // Optional agent_provisional decision the prefill should pull
+    // from. /council end should adopt these endorsedPoints + the
+    // what-would-reopen string verbatim.
+    await db.insert(schema.decision).values({
+      projectId: start.projectId,
+      actorId: agent.id,
+      actorKind: "delegate",
+      kind: "agent_provisional",
+      whatWouldReopen: "if metric X regresses",
+      endorsedPoints: ["adopt option B"],
+      doNotRelitigate: ["option A capability vocab"],
+    });
+
+    const r = await handleCommand(
+      input({ kind: "end", note: "principal rationale recorded" }, principal),
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok && r.kind === "ended") {
+      expect(r.projectKey).toBe("active");
+      expect(r.markdown).toContain("Council `active` closed");
+      expect(r.markdown).toContain("adopt option B");
+      expect(r.markdown).toContain("principal rationale recorded");
+      expect(r.decisionId).toMatch(
+        /^[0-9a-f-]{36}$/i,
+      );
+    }
+
+    // principal_approved row exists with prefilled fields + note as
+    // rationale.
+    const decisions = await db
+      .select()
+      .from(schema.decision)
+      .where(eq(schema.decision.projectId, start.projectId));
+    const closed = decisions.find((d) => d.kind === "principal_approved");
+    expect(closed).toBeDefined();
+    expect(closed!.actorKind).toBe("principal");
+    expect(closed!.closureType).toBe("normal");
+    expect(closed!.endorsedPoints).toEqual(["adopt option B"]);
+    expect(closed!.doNotRelitigate).toEqual(["option A capability vocab"]);
+    expect(closed!.whatWouldReopen).toBe("if metric X regresses");
+    expect(closed!.rationale).toBe("principal rationale recorded");
+
+    // Pointer cleared so the next /council "..." starts cleanly.
+    expect(readCurrentProjectId()).toBeNull();
+  });
+
+  it("uses 'final_no_reopen' when no agent_provisional exists", async () => {
+    const principal = await seedPrincipal();
+    const start = await handleCommand(
+      input({ kind: "start", topic: "no provisional" }, principal),
+    );
+    if (!start.ok || start.kind !== "session_started") throw new Error("start failed");
+
+    // One draft so the council isn't empty.
+    await db.insert(schema.entry).values({
+      projectId: start.projectId,
+      actorId: (await seedAgent(principal.id)).id,
+      actorKind: "delegate",
+      kind: "draft",
+      body: "x",
+      structuredJson: { claims: ["x"] },
+    });
 
     const r = await handleCommand(input({ kind: "end" }, principal));
     expect(r.ok).toBe(true);
-    if (r.ok && r.kind === "agent_action") {
-      // End-check asks the current agent to answer readiness; it must
-      // not propose closure or print a close page.
-      expect(r.nextActionPrompt).toContain("ready_to_end");
-      expect(r.nextActionPrompt).toContain("not_ready_to_end");
-      expect(r.nextActionPrompt).toContain("Do not call `council.propose_close`");
-    }
-
-    // End-check directive exists.
-    const entries = await db
+    const decisions = await db
       .select()
-      .from(schema.entry)
-      .where(eq(schema.entry.projectId, start.projectId));
-    const endChecks = entries.filter((e) => {
-      if (e.kind !== "directive") return false;
-      const sj = e.structuredJson as Record<string, unknown>;
-      return sj["directive_type"] === "end_check";
-    });
-    expect(endChecks).toHaveLength(1);
+      .from(schema.decision)
+      .where(eq(schema.decision.projectId, start.projectId));
+    const closed = decisions.find((d) => d.kind === "principal_approved");
+    expect(closed!.whatWouldReopen).toBe("final_no_reopen");
   });
 });
 

@@ -98,31 +98,10 @@ export function promptForMemo(input: NextActionInput): string {
     .join("\n");
 }
 
-export function promptForEnd(input: NextActionInput): string {
-  return [
-    `You are ${input.viewerName} in council \`${input.projectKey}\`.`,
-    "",
-    "The principal has called `/council end`, which means end-check.",
-    "This is NOT approval, and you must NOT propose closure yet.",
-    "",
-    "Step 1: call `council.handoff` to confirm current state.",
-    `Use projectId \`${input.projectId}\` for MCP calls. Do not print it.`,
-    "",
-    "Step 2: answer whether this council is ready to end by calling",
-    "`council.respond` with non-empty claims. Record exactly one of:",
-    "  - ready_to_end: no blockers remain; include the closure you would support",
-    "  - not_ready_to_end: blockers remain; list what must be resolved",
-    "",
-    "Hard rules:",
-    "  - Do not call `council.propose_close` from this command.",
-    "  - Do not print or suggest a close page.",
-    "  - Do not tell the principal which window to use next.",
-    "  - The principal controls turn-taking and will ask other windows to respond.",
-    note(input.note),
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
+// (promptForEnd removed: /council end is now a direct principal
+// closure — handler writes principal_approved synchronously and
+// returns confirmation markdown, no per-turn agent prompt needed.
+// Spec §5.6 + §11 #4 revised.)
 
 export function promptForStart(input: NextActionInput): string {
   return [
