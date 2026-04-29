@@ -15,7 +15,7 @@
  * This module never writes anywhere. It only reads env. The slash
  * command writes aliases.json; this module reads window_id only.
  */
-import { readFileSync } from "node:fs";
+import { readlinkSync } from "node:fs";
 
 export type WindowResolution = {
   id: string | null;
@@ -43,15 +43,26 @@ export function resolveWindowId(
   const wezterm = env.WEZTERM_PANE?.trim();
   if (wezterm) return { id: wezterm, source: "WEZTERM_PANE" };
 
-  // Best-effort tty fallback. /proc/self/fd/0 is a symlink to the
-  // tty path on Linux; for non-Linux we leave it null.
+  // Best-effort tty fallback on Linux.
+  //
+  // CRITICAL: must use readlinkSync (resolves the symlink TARGET),
+  // NOT readFileSync (which would OPEN AND READ fd 0). In an MCP
+  // stdio server, fd 0 is the JSON-RPC protocol stream from Claude
+  // Code / Codex CLI; reading from it during a tool call would
+  // consume protocol bytes and break the handshake. readlinkSync
+  // only inspects the symlink path and never touches the descriptor.
+  //
+  // In an actual terminal, /proc/self/fd/0 → "/dev/pts/N" — the tty
+  // path. In MCP context, the symlink target is a "pipe:[N]" path
+  // (which does not start with "/dev/"), so this branch returns null
+  // and falls through cleanly.
   try {
-    const ttyPath = readFileSync("/proc/self/fd/0", "utf8").trim();
+    const ttyPath = readlinkSync("/proc/self/fd/0");
     if (ttyPath && ttyPath.startsWith("/dev/")) {
       return { id: ttyPath, source: "tty" };
     }
   } catch {
-    // not Linux, or no tty
+    // not Linux, or fd 0 has no readable symlink target
   }
 
   return { id: null, source: "none" };
