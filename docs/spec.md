@@ -81,20 +81,31 @@ The principal switches windows and types the next short command.
 1. Hui opens Claude Code.
 2. Hui types: /council "JTL fairness opening sentence"
 3. Claude starts the council, calls handoff, and submits options.
-4. Hui switches to Codex CLI and types: /council respond
+4. Hui switches to Codex CLI and asks (natural language):
+   "use the council MCP: read the council and respond."
 5. Codex reads the handoff, challenges Claude's preferred option, and records dissent.
 6. Hui switches back to Claude and types: /council respond
 7. Claude revises, declares which challenges it resolved, and proposes a surviving cut.
-8. Hui types: /council end
-9. The current agent answers ready_to_end or not_ready_to_end with blockers.
-10. Hui switches to any other active agent window and types: /council respond
-11. That agent answers the same end-check directive.
-12. Hui can keep discussing, ask for a memo, or manually use the close page when ready to rule.
-13. A fresh agent later types /council and sees what survived after closure.
+8. Hui types: /council end "principal rationale"
+9. The bridge writes principal_approved closure, prefilling from the
+   latest agent_provisional. The active-project pointer is cleared.
+10. (Optional) If Hui wants to edit fields or mark overrule, he opens
+    the close page from a browser; otherwise the council is closed.
+11. A fresh agent later types /council (Claude) or asks Codex to call
+    council.handoff, and sees what survived after closure.
 ```
 
 The demo fails if Hui sees UUIDs, JSON, raw tool calls, fixture
 scripts, or database commands.
+
+Note: the two clients are intentionally **asymmetric**. Claude Code
+ships user-defined `/<name>` slash commands as a first-class
+extension point; Codex CLI's `/` is a client control surface that
+does not route to plugin-defined commands. Codex therefore relies on
+its `[mcp_servers.council]` config plus an `AGENTS.md` rule (see
+`council-ledger/AGENTS.md`) and natural-language prompts. Both
+clients ultimately write through the same `council.*` MCP tools and
+the same substrate guards.
 
 # 4. Human Commands
 

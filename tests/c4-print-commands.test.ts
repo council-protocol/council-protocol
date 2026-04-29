@@ -5,20 +5,17 @@
  * surface as test diffs. Verifies:
  *
  *   - Claude Code file lives at ~/.claude/commands/council.md
- *   - Codex spike + main files live under the Codex installed
- *     plugin cache path
- *   - body references the correct env vars (COUNCIL_PRINCIPAL_EMAIL,
- *     COUNCIL_API_BASE_URL, COUNCIL_WINDOW_ID)
- *   - body uses the correct X-COUNCIL-Principal-Email header
- *   - body uses the correct agent_label per client
+ *   - body delegates HTTP mechanics to scripts/council-slash-command.ts
+ *   - body uses agent_label = claude-code through the helper
+ *   - the !`...` bash block contains no inner backticks (regression
+ *     against Claude Code's slash-command parser closing early)
+ *
+ * Codex CLI does NOT use plugin-defined slash commands (its `/`
+ * namespace is client-only); see docs/dogfood-runbook.md §2 for the
+ * AGENTS.md guidance Codex relies on instead.
  */
 import { describe, it, expect } from "vitest";
-import {
-  claudeCommandFile,
-  codexCommandFile,
-  codexPluginManifestFile,
-  codexSpikeFile,
-} from "../scripts/command-templates";
+import { claudeCommandFile } from "../scripts/command-templates";
 
 describe("C4 print — Claude Code council.md", () => {
   const file = claudeCommandFile();
@@ -54,78 +51,6 @@ describe("C4 print — Claude Code council.md", () => {
   it("the !`...` bash block contains no inner backticks (regression: literal backticks close the block in Claude Code's slash-command parser, breaking the entire command)", () => {
     const bash = extractBashBlock(file.content);
     expect(bash).not.toContain("`");
-  });
-});
-
-describe("C4 print — Codex council.md (real)", () => {
-  const file = codexCommandFile();
-
-  it("targets the home-local plugin command path", () => {
-    expect(file.path).toBe(
-      "~/plugins/council-commands/commands/council.md",
-    );
-  });
-
-  it("declares agentLabel: codex-cli through the helper argument", () => {
-    expect(file.content).toContain("--agent-label 'codex-cli'");
-    expect(file.content).not.toContain("--agent-label 'claude-code'");
-  });
-
-  it("uses the same helper bridge as Claude", () => {
-    expect(file.content).toContain("scripts/council-slash-command.ts");
-    expect(file.content).not.toContain("curl -");
-  });
-
-  it("declares a slash-command heading for Codex command discovery", () => {
-    expect(file.content).toContain("# /council");
-  });
-
-  it("the !`...` bash block contains no inner backticks", () => {
-    const bash = extractBashBlock(file.content);
-    expect(bash).not.toContain("`");
-  });
-});
-
-describe("C4 print — Codex plugin manifest", () => {
-  const file = codexPluginManifestFile();
-
-  it("targets the required Codex plugin manifest path", () => {
-    expect(file.path).toBe(
-      "~/plugins/council-commands/.codex-plugin/plugin.json",
-    );
-  });
-
-  it("declares the council-commands plugin name", () => {
-    const parsed = JSON.parse(file.content);
-    expect(parsed.name).toBe("council-commands");
-    expect(parsed.license).toBe("Apache-2.0");
-    expect(parsed.interface.displayName).toBe("Council Commands");
-  });
-});
-
-describe("C4 print — Codex council-test.md (spike)", () => {
-  const file = codexSpikeFile();
-
-  it("targets the same plugin commands directory", () => {
-    expect(file.path).toBe(
-      "~/plugins/council-commands/commands/council-test.md",
-    );
-  });
-
-  it("emits a confirmation echo for spike verification", () => {
-    expect(file.content).toContain("# /council-test");
-    expect(file.content).toContain(
-      "Codex council-test command file loaded successfully",
-    );
-  });
-
-  it("does NOT POST to /api/command (spike is a pure echo)", () => {
-    expect(file.content).not.toContain("/api/command");
-    expect(file.content).not.toContain("curl");
-  });
-
-  it("warns the operator NOT to install the real command if spike fails", () => {
-    expect(file.content).toContain("DO NOT install the real commands");
   });
 });
 

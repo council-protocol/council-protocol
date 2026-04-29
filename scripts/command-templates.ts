@@ -1,28 +1,27 @@
 /**
- * Slash command body — shared template.
+ * Slash command body — Claude Code only.
  *
- * Both Claude Code and Codex CLI consume this body as the markdown
- * content of their custom slash command file. Differs only by:
- *   - frontmatter format (Claude markdown vs Codex plugin)
- *   - X-COUNCIL-Agent-Label header value
+ * Codex CLI's `/` namespace is a *client* control surface (model,
+ * status, mcp, review, ...) — it does NOT route to plugin-defined
+ * slash commands. We learned this the hard way by trying to ship a
+ * Codex plugin that mirrored the Claude Code `/council` shape; not
+ * even OpenAI's own curated command-using plugins (build-macos-apps,
+ * expo) trigger as `/<name>` in Codex CLI. See
+ * `docs/dogfood-runbook.md` for the Codex side: it relies on the
+ * `[mcp_servers.council]` config + AGENTS.md guidance, not slash
+ * commands.
  *
- * The body is intentionally written for AGENT execution. When the
- * user types `/council "topic"` (or any subcommand), the agent
- * client reads this file, hands the body to the agent (Claude /
- * Codex) as the system prompt for this turn, and the agent runs one
- * local helper script. The helper hides HTTP/proxy/header/JSON
- * mechanics from the transcript.
+ * This file therefore only emits the Claude Code command file. The
+ * helper (`scripts/council-slash-command.ts`) does the real work and
+ * keeps HTTP/JSON mechanics out of the agent transcript.
  */
-
-export type ClientKind = "claude-code" | "codex-cli";
 
 export const CLAUDE_DESCRIPTION =
   "Council — start, contribute, direct, memo, alias, end. The agent " +
   "calls the local /api/command bridge and follows the next-action " +
   "prompt the bridge returns.";
 
-const COMMAND_BODY_TEMPLATE = (clientLabel: ClientKind) =>
-  `User invoked the slash command \`/council $ARGUMENTS\`.
+const COMMAND_BODY_TEMPLATE = `User invoked the slash command \`/council $ARGUMENTS\`.
 
 You are an agent participating in a Council session. The local
 \`/api/command\` HTTP bridge is the single principal-side interface
@@ -37,7 +36,7 @@ Run exactly this Bash command once. Do not replace it with curl and do
 not retry with verbose networking flags unless the helper itself asks
 for that.
 
-!\`${slashHelperCommand(clientLabel)}
+!\`${slashHelperCommand()}
 \`
 
 ## Step 2 — interpret the helper output
@@ -78,11 +77,11 @@ The helper prints clean markdown or a next-action block:
   §12: "user looks at MCP tool names in the response".)
 `;
 
-export function commandBody(client: ClientKind): string {
-  return COMMAND_BODY_TEMPLATE(client);
+export function commandBody(): string {
+  return COMMAND_BODY_TEMPLATE;
 }
 
-function slashHelperCommand(clientLabel: ClientKind): string {
+function slashHelperCommand(): string {
   const root = process.env.COUNCIL_REPO_ROOT ?? process.cwd();
   return [
     "pnpm",
@@ -93,7 +92,7 @@ function slashHelperCommand(clientLabel: ClientKind): string {
     "tsx",
     shellQuote(`${root}/scripts/council-slash-command.ts`),
     "--agent-label",
-    shellQuote(clientLabel),
+    "'claude-code'",
     "--",
     '"$ARGUMENTS"',
   ].join(" ");
@@ -123,109 +122,6 @@ export function claudeCommandFile(): { path: string; content: string } {
   ].join("\n");
   return {
     path: "~/.claude/commands/council.md",
-    content: front + commandBody("claude-code"),
-  };
-}
-
-// ---------------------------------------------------------------------------
-// Codex CLI plugin command
-// ---------------------------------------------------------------------------
-//
-// Per spec UX1 §5.4: Codex's slash command system requires a SPIKE
-// before assumptions. We ship a single throwaway `/council-test`
-// command that proves Codex CLI loads home-local plugin commands
-// and triggers the body. Once verified, the same body template
-// becomes the real `/council` command.
-//
-// IMPORTANT install location: Codex's home-local marketplace
-// (~/.agents/plugins/marketplace.json with source=/home/hui) reads
-// plugins from `~/plugins/<name>/`. Codex syncs that source into
-// its derived cache at `~/.codex/plugins/cache/<marketplace>/<name>/local/`.
-// We MUST install to the source — writes to the cache get clobbered
-// on the next sync. Earlier dogfood iterations bounced between the
-// two locations; this comment is here so the next person doesn't
-// rediscover the same bug.
-
-const CODEX_PLUGIN_RELATIVE_DIR = "plugins/council-commands";
-const CODEX_PLUGIN_COMMANDS_DIR = `${CODEX_PLUGIN_RELATIVE_DIR}/commands`;
-const CODEX_PLUGIN_MANIFEST_PATH = `~/${CODEX_PLUGIN_RELATIVE_DIR}/.codex-plugin/plugin.json`;
-
-export function codexPluginManifestFile(): { path: string; content: string } {
-  return {
-    path: CODEX_PLUGIN_MANIFEST_PATH,
-    content: JSON.stringify(
-      {
-        name: "council-commands",
-        version: "0.1.0",
-        description:
-          "Council slash commands for Codex CLI: start, steer, and resume local agent councils.",
-        author: {
-          name: "Hui",
-        },
-        license: "Apache-2.0",
-        interface: {
-          displayName: "Council Commands",
-          shortDescription:
-            "Slash-command bridge to the local Council ledger",
-          longDescription:
-            "Start and steer principal-chaired Council sessions from Codex using the local Council API bridge.",
-          developerName: "Hui",
-          category: "Productivity",
-          // "Interactive" is REQUIRED for Codex to load the
-          // plugin's commands/ as user-typeable slash commands.
-          // Without it Codex silently skips command discovery — we
-          // hit "Unrecognized command '/council-test'" until adding
-          // it. Reference plugins (gmail, build-macos-apps, expo)
-          // all declare "Interactive".
-          capabilities: ["Interactive", "Read", "Write"],
-        },
-      },
-      null,
-      2,
-    ),
-  };
-}
-
-export function codexCommandFile(): { path: string; content: string } {
-  // Same body, different agent label header. Codex reads markdown
-  // command files with frontmatter; the exact frontmatter keys may
-  // differ from Claude — we use a minimal description-only block
-  // to maximize portability.
-  const front = [
-    "---",
-    `description: ${CLAUDE_DESCRIPTION}`,
-    "---",
-    "",
-    "# /council",
-    "",
-  ].join("\n");
-  return {
-    path: `~/${CODEX_PLUGIN_COMMANDS_DIR}/council.md`,
-    content: front + commandBody("codex-cli"),
-  };
-}
-
-export function codexSpikeFile(): { path: string; content: string } {
-  const body = [
-    "---",
-    "description: Council Codex spike — proves Codex CLI loads home-local plugin commands.",
-    "---",
-    "",
-    "# /council-test",
-    "",
-    "User invoked `/council-test`.",
-    "",
-    "Run via Bash:",
-    "",
-    "!`echo 'Codex council-test command file loaded successfully.'`",
-    "",
-    "If this prints in your Codex session, the home-local plugin path is",
-    "live. Proceed to install the real `/council` command. If it does",
-    "NOT print, DO NOT install the real commands — research the canonical",
-    "Codex command path and update the installer.",
-  ].join("\n");
-  return {
-    path: `~/${CODEX_PLUGIN_COMMANDS_DIR}/council-test.md`,
-    content: body,
+    content: front + commandBody(),
   };
 }

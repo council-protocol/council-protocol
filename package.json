@@ -12,8 +12,7 @@
     "db:migrate": "drizzle-kit migrate",
     "council:mcp": "tsx scripts/council-mcp.ts",
     "council:api": "tsx scripts/council-api.ts",
-    "council:print-claude-commands": "tsx scripts/print-claude-commands.ts",
-    "council:print-codex-commands": "tsx scripts/print-codex-commands.ts"
+    "council:print-claude-commands": "tsx scripts/print-claude-commands.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",

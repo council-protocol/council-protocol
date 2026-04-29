@@ -45,87 +45,82 @@ psql council -c "
 "
 ```
 
-## 2. Install the slash commands
+## 2. Wire the agent windows
 
-The print scripts emit one or more files in this on-disk-block format:
+### 2a. Claude Code — slash command
 
-```text
-=== FILE: ~/.claude/commands/council.md
----
-description: ...
----
-...body...
-=== END FILE
-```
-
-Pipe the output through this awk extractor to write each block to its
-target path (it expands `~` to `$HOME` and creates parent dirs):
+Claude Code reads `/<name>` from `~/.claude/commands/<name>.md`.
+Install:
 
 ```bash
-# Claude Code
 mkdir -p ~/.claude/commands
 pnpm council:print-claude-commands | awk -v H="$HOME" '
   /^=== FILE: /  { path = substr($0, 11); sub(/^~/, H, path); next }
   /^=== END FILE$/ { path = ""; next }
   path           { print > path }
 '
-
-# Codex CLI (writes under Codex's installed-plugin cache:
-# ~/.codex/plugins/cache/hui-local/council-commands/local)
-pnpm council:print-codex-commands | awk -v H="$HOME" '
-  /^=== FILE: /  {
-    path = substr($0, 11)
-    sub(/^~/, H, path)
-    dir = path
-    sub(/\/[^\/]*$/, "", dir)
-    system("mkdir -p \"" dir "\"")
-    next
-  }
-  /^=== END FILE$/ { path = ""; next }
-  path           { print > path }
-'
-
-# Codex also needs a home-local marketplace rooted at $HOME and an
-# enabled plugin entry in ~/.codex/config.toml. The command files
-# above are written into Codex's installed-version cache because the
-# loader treats cache/<marketplace>/<plugin>/<version>/ as the plugin
-# root; writing directly under cache/<marketplace>/<plugin>/ makes
-# Codex misread commands/ as a version directory.
-mkdir -p ~/.agents/plugins
-cat > ~/.agents/plugins/marketplace.json <<'JSON'
-{
-  "name": "hui-local",
-  "interface": { "displayName": "Hui local" },
-  "plugins": [
-    {
-      "name": "council-commands",
-      "source": { "source": "local", "path": "./plugins/council-commands" },
-      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
-      "category": "Productivity"
-    }
-  ]
-}
-JSON
-codex plugin marketplace add "$HOME" || true
-python3 - <<'PY'
-from pathlib import Path
-path = Path.home() / ".codex" / "config.toml"
-text = path.read_text() if path.exists() else ""
-text = text.replace('source = "/home/hui/.codex"', 'source = "/home/hui"')
-block = '\n[plugins."council-commands@hui-local"]\nenabled = true\n'
-if '[plugins."council-commands@hui-local"]' not in text:
-    text = text.rstrip() + block
-path.write_text(text)
-PY
 ```
 
-Restart each agent CLI so the new command files are picked up.
+Restart Claude Code so it re-scans the commands directory.
 
-For Codex, run `/council-test` first; if it does not print
-"Codex council-test command file loaded successfully", do **not** use
-`/council` — the plugin path assumption is wrong and the real command
-will fail silently. (See `scripts/print-codex-commands.ts` for the
-recovery procedure.)
+### 2b. Codex CLI — `AGENTS.md` + MCP, NOT slash command
+
+Codex CLI's `/` namespace is a **client-only** control surface
+(`/model`, `/status`, `/mcp`, `/review`, ...). It does not route to
+plugin-defined slash commands — even OpenAI's own curated plugins
+that ship `commands/` directories cannot be triggered as `/<name>`
+in the CLI. Earlier dogfood iterations tried to make `/council`
+work in Codex via a marketplace plugin; that machinery has been
+removed.
+
+Codex relies on two pieces:
+
+1. **`[mcp_servers.council]` in `~/.codex/config.toml`** — boots the
+   council MCP server and exposes `council.*` tools to the model.
+   Sample (paths absolute so Codex doesn't need the repo as cwd):
+
+   ```toml
+   [mcp_servers.council]
+   command = "bash"
+   args = [
+     "-lc",
+     "cd /home/hui/claude/set/council-ledger && exec node \
+       --import /home/hui/claude/set/council-ledger/node_modules/.pnpm/tsx@4.21.0/node_modules/tsx/dist/loader.mjs \
+       /home/hui/claude/set/council-ledger/scripts/council-mcp.ts"
+   ]
+
+   [mcp_servers.council.env]
+   COUNCIL_API_BASE_URL    = "http://127.0.0.1:3000"
+   COUNCIL_MCP_AGENT_LABEL = "codex-cli"
+   COUNCIL_PRINCIPAL_EMAIL = "<your-email>"
+   DATABASE_URL            = "postgresql://hui:council_local@localhost:5432/council"
+   ```
+
+2. **An `AGENTS.md`** that tells Codex when and how to use the
+   `council` MCP server. The canonical version lives at
+   `council-ledger/AGENTS.md` — copy or reference it from any
+   project where you'll dogfood Council.
+
+Restart Codex CLI after editing either file. Verify with:
+
+```bash
+codex mcp list
+```
+
+`council` should appear in the list.
+
+In Codex you do **not** type `/council`. You ask in natural
+language:
+
+```text
+Use the council MCP server: read the active council via
+council.handoff, then propose your draft via council.respond.
+```
+
+The `AGENTS.md` rule makes Codex pick the right server without you
+having to spell out tool names every time. The active project
+pointer (`~/.council/current-project`) is auto-resolved server-side,
+so you never need to paste a UUID.
 
 ## 3. Boot the local API server
 
