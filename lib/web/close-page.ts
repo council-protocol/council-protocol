@@ -32,6 +32,7 @@ import { buildPrincipalWebContext, type PrincipalUser } from "./principal-contex
 import { councilDir } from "./state-files";
 import { packHandoff, type HandoffPack } from "@/lib/mcp/tools/handoff";
 import type { CouncilAuthContext } from "@/lib/mcp/auth";
+import { approveDecision } from "@/lib/mcp/internal/decisions";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -192,26 +193,33 @@ export async function submitClose(
   }
 
   const targetEntryId = pickTargetEntry(pack);
-  const [row] = await db
-    .insert(decision)
-    .values({
+  const endorsedPoints = parseLines(form.endorsedPoints);
+  const rejectedPoints = parseLines(form.rejectedPoints);
+  const unresolvedPoints = parseLines(form.unresolvedPoints);
+  const doNotRelitigate = parseLines(form.doNotRelitigate);
+  const currentCut = emptyToUndefined(form.currentCut);
+  const rationale = emptyToUndefined(form.rationale);
+
+  let row;
+  try {
+    const approved = await approveDecision(db, ctx, {
       projectId,
-      actorId: ctx.delegateAgent!.id,
-      actorKind: "principal",
-      kind: "principal_approved",
-      targetEntryId,
-      endorsedPoints: parseLines(form.endorsedPoints),
-      rejectedPoints: parseLines(form.rejectedPoints),
-      unresolvedPoints: parseLines(form.unresolvedPoints),
-      doNotRelitigate: parseLines(form.doNotRelitigate),
-      currentCut: emptyToNull(form.currentCut),
+      targetEntryId: targetEntryId ?? undefined,
+      endorsedPoints,
+      rejectedPoints,
+      unresolvedPoints,
+      doNotRelitigate,
+      currentCut,
       whatWouldReopen,
-      rationale: emptyToNull(form.rationale),
+      rationale,
       closureType,
-    })
-    .returning();
-  if (!row) {
-    return { ok: false, error: "decision insert returned no row" };
+    });
+    row = approved.decision;
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 
   // Best-effort memo file. Failure must not roll back the decision —
@@ -222,12 +230,12 @@ export async function submitClose(
     projectKey: pack.projectKey,
     closureType,
     whatWouldReopen,
-    currentCut: emptyToNull(form.currentCut),
-    rationale: emptyToNull(form.rationale),
-    endorsedPoints: parseLines(form.endorsedPoints),
-    rejectedPoints: parseLines(form.rejectedPoints),
-    unresolvedPoints: parseLines(form.unresolvedPoints),
-    doNotRelitigate: parseLines(form.doNotRelitigate),
+    currentCut: currentCut ?? null,
+    rationale: rationale ?? null,
+    endorsedPoints,
+    rejectedPoints,
+    unresolvedPoints,
+    doNotRelitigate,
     handoffMarkdown: pack.markdown,
   });
 
@@ -285,6 +293,10 @@ function parseLines(raw: string | undefined): string[] {
 function emptyToNull(raw: string | undefined): string | null {
   const t = (raw ?? "").trim();
   return t.length > 0 ? t : null;
+}
+
+function emptyToUndefined(raw: string | undefined): string | undefined {
+  return emptyToNull(raw) ?? undefined;
 }
 
 // ---------------------------------------------------------------------------

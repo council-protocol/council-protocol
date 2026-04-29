@@ -14,8 +14,6 @@
  * for tool composition; over-templating is unnecessary.
  */
 
-export type AgentRole = "respond" | "synthesize" | "audit";
-
 export type NextActionInput = {
   /** Internal MCP tool argument. Agents use it; do not print it. */
   projectId: string;
