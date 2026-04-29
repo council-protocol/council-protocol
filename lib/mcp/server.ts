@@ -1,13 +1,18 @@
 /**
- * Council MCP server (C2).
+ * Council MCP server (C2 + C4 follow-up).
  *
  * Public namespace: `council.*`
- * Tools registered (5, exactly):
+ * Tools registered (6, exactly):
  *   council.handoff
  *   council.respond
  *   council.challenge
  *   council.revise
+ *   council.memo
  *   council.propose_close
+ *
+ * `council.memo` was added in the C4 follow-up to back the
+ * /council memo and /council end persistence flow (§5.4); it writes
+ * kind='memo' and never mutates decisions.
  *
  * Principal-only operations (directive, approve, overrule) are NOT
  * exposed as MCP tools per spec §7. They flow through the local HTTP
