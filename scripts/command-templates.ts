@@ -131,9 +131,9 @@ export function claudeCommandFile(): { path: string; content: string } {
 // becomes the real `/council` command.
 
 const CODEX_PLUGIN_RELATIVE_DIR =
-  "plugins/council-commands/commands";
+  ".codex/plugins/cache/hui-local/council-commands/local/commands";
 const CODEX_PLUGIN_MANIFEST_PATH =
-  "~/plugins/council-commands/.codex-plugin/plugin.json";
+  "~/.codex/plugins/cache/hui-local/council-commands/local/.codex-plugin/plugin.json";
 
 export function codexPluginManifestFile(): { path: string; content: string } {
   return {

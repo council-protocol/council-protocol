@@ -70,8 +70,8 @@ pnpm council:print-claude-commands | awk -v H="$HOME" '
   path           { print > path }
 '
 
-# Codex CLI (writes under the home-local marketplace root:
-# ~/plugins/council-commands)
+# Codex CLI (writes under Codex's installed-plugin cache:
+# ~/.codex/plugins/cache/hui-local/council-commands/local)
 pnpm council:print-codex-commands | awk -v H="$HOME" '
   /^=== FILE: /  {
     path = substr($0, 11)
@@ -85,9 +85,12 @@ pnpm council:print-codex-commands | awk -v H="$HOME" '
   path           { print > path }
 '
 
-# Codex also needs the plugin directory exposed through a local
-# marketplace rooted at $HOME and explicitly enabled in
-# ~/.codex/config.toml.
+# Codex also needs a home-local marketplace rooted at $HOME and an
+# enabled plugin entry in ~/.codex/config.toml. The command files
+# above are written into Codex's installed-version cache because the
+# loader treats cache/<marketplace>/<plugin>/<version>/ as the plugin
+# root; writing directly under cache/<marketplace>/<plugin>/ makes
+# Codex misread commands/ as a version directory.
 mkdir -p ~/.agents/plugins
 cat > ~/.agents/plugins/marketplace.json <<'JSON'
 {

@@ -5,8 +5,8 @@
  * surface as test diffs. Verifies:
  *
  *   - Claude Code file lives at ~/.claude/commands/council.md
- *   - Codex spike + main files live under the home-local
- *     marketplace plugin path
+ *   - Codex spike + main files live under the Codex installed
+ *     plugin cache path
  *   - body references the correct env vars (COUNCIL_PRINCIPAL_EMAIL,
  *     COUNCIL_API_BASE_URL, COUNCIL_WINDOW_ID)
  *   - body uses the correct X-COUNCIL-Principal-Email header
@@ -62,7 +62,7 @@ describe("C4 print — Codex council.md (real)", () => {
 
   it("targets the home-local plugin command path", () => {
     expect(file.path).toBe(
-      "~/plugins/council-commands/commands/council.md",
+      "~/.codex/plugins/cache/hui-local/council-commands/local/commands/council.md",
     );
   });
 
@@ -87,7 +87,7 @@ describe("C4 print — Codex plugin manifest", () => {
 
   it("targets the required Codex plugin manifest path", () => {
     expect(file.path).toBe(
-      "~/plugins/council-commands/.codex-plugin/plugin.json",
+      "~/.codex/plugins/cache/hui-local/council-commands/local/.codex-plugin/plugin.json",
     );
   });
 
@@ -104,7 +104,7 @@ describe("C4 print — Codex council-test.md (spike)", () => {
 
   it("targets the same plugin commands directory", () => {
     expect(file.path).toBe(
-      "~/plugins/council-commands/commands/council-test.md",
+      "~/.codex/plugins/cache/hui-local/council-commands/local/commands/council-test.md",
     );
   });
 
