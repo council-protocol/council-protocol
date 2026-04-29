@@ -76,6 +76,10 @@ describe("C4 print — Codex council.md (real)", () => {
     expect(file.content).not.toContain("curl -");
   });
 
+  it("declares a slash-command heading for Codex command discovery", () => {
+    expect(file.content).toContain("# /council");
+  });
+
   it("the !`...` bash block contains no inner backticks", () => {
     const bash = extractBashBlock(file.content);
     expect(bash).not.toContain("`");
@@ -109,6 +113,7 @@ describe("C4 print — Codex council-test.md (spike)", () => {
   });
 
   it("emits a confirmation echo for spike verification", () => {
+    expect(file.content).toContain("# /council-test");
     expect(file.content).toContain(
       "Codex council-test command file loaded successfully",
     );

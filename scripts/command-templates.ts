@@ -175,6 +175,8 @@ export function codexCommandFile(): { path: string; content: string } {
     `description: ${CLAUDE_DESCRIPTION}`,
     "---",
     "",
+    "# /council",
+    "",
   ].join("\n");
   return {
     path: `~/${CODEX_PLUGIN_RELATIVE_DIR}/council.md`,
@@ -187,6 +189,8 @@ export function codexSpikeFile(): { path: string; content: string } {
     "---",
     "description: Council Codex spike — proves Codex CLI loads home-local plugin commands.",
     "---",
+    "",
+    "# /council-test",
     "",
     "User invoked `/council-test`.",
     "",
