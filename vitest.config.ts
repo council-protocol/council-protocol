@@ -4,8 +4,9 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   test: {
     environment: "node",
-    // C0 has no DB-touching tests yet; C1 will add a setup file that
-    // truncates the test DB between test files.
+    setupFiles: ["./tests/setup.ts"],
+    // All test files share council_test; serializing prevents
+    // cross-file truncate / insert races.
     fileParallelism: false,
   },
   resolve: {
