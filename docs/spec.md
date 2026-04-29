@@ -248,6 +248,27 @@ Display joins:
 entry.structuredJson.window_id -> ~/.council/aliases.json -> display alias
 ```
 
+Self-identity surfacing:
+
+- every slash-command body must resolve the current window id before it
+  calls `/api/command`
+- if an alias exists, inject it into the agent prompt/context before the
+  command's substantive instruction
+- `/council` and `/council respond` must show the current viewer identity
+  near the top of their response:
+
+```text
+You are: <alias or agent label>
+Current council: <project key>
+Addressed to: <alias list or everyone>
+Your action: <respond | standby | synthesize | close | none>
+```
+
+If the latest principal directive is addressed to another alias, the
+current agent must not act as if it was addressed. It should report that
+the directive is for `<alias>` and ask the principal to switch to that
+window and run `/council respond`.
+
 ## 5.6 `/council end`
 
 Ends debate, asks the current agent to synthesize recorded entries,
@@ -403,9 +424,18 @@ The canonical user path must never expose UUIDs.
 
 Handoff is a state projection, not a transcript summary.
 
+Council is pull, not push. It does not wake other agent windows. Each
+agent pulls the current council state when the principal runs `/council`
+or `/council respond` in that window.
+
 It must include:
 
 - current project/session identity
+- viewer identity:
+  - canonical agent label
+  - window id, if available
+  - alias resolved from `~/.council/aliases.json`, if set
+  - whether the current viewer is addressed by the latest directive
 - current status
 - state source: agent_provisional or principal_approved
 - endorsed points
@@ -422,6 +452,74 @@ It must not be:
 
 ```text
 the most recent N entries summarized
+```
+
+Expected pack shape includes:
+
+```ts
+type HandoffViewer = {
+  agentLabel: string | null;
+  windowId: string | null;
+  alias: string | null;
+  isAddressed: boolean;
+  requestedAction: string | null;
+};
+
+type HandoffPack = {
+  projectId: string;
+  projectKey: string;
+  purpose: "review" | "revise" | "respond" | "resume" | "audit" | "close";
+  viewer: HandoffViewer;
+  stateSource: "none" | "agent_provisional" | "principal_approved";
+  endorsedPoints: string[];
+  rejectedPoints: string[];
+  unresolvedPoints: string[];
+  openChallenges: unknown[];
+  doNotRelitigate: string[];
+  currentCut: string | null;
+  whatWouldReopen: string | null;
+  mustReadEntries: unknown[];
+  entries: unknown[];
+  decisions: unknown[];
+};
+```
+
+## 9.1 Compaction by state-projection
+
+Active council context should be rich. Closed council handoff should be
+compact.
+
+Render behavior by `stateSource`:
+
+```text
+none
+  Render current directives and full entries available so far.
+  The council is still forming; do not compact away discussion context.
+
+agent_provisional
+  Render the proposed closure first, then the full council entries/memo
+  context needed for principal review or agent revision.
+  The council is still open or awaiting principal ruling.
+
+principal_approved
+  Render only the survived-state projection by default:
+    - endorsed points
+    - rejected points
+    - unresolved points
+    - do-not-relitigate
+    - current cut
+    - what would reopen
+    - final memo pointer, if any
+  Do NOT expand entries by default after closure.
+  Full discussion log is available only for audit/debug mode
+  (`purpose='audit'` or an explicit include-full-log option).
+```
+
+This is the core context rule:
+
+```text
+During the meeting, agents may see the full council discussion.
+After closure, future agents inherit the compact survived state.
 ```
 
 # 10. Local Web Surface
@@ -442,6 +540,17 @@ Required behavior:
 - support normal closure and overrule closure
 - require what-would-reopen
 - call the same principal-closure validation path
+- best-effort write a final memo file:
+
+```text
+~/.council/sessions/<projectKey>/memo.md
+```
+
+The memo file should be state-oriented, not timeline minutes. It should
+include the principal-approved closure fields, final memo/proposed
+closure context, and enough metadata to identify the council. Failure to
+write this file must not block principal closure; the close page should
+surface a warning after the decision is saved.
 
 Agents cannot approve through MCP and cannot call close-page approval
 endpoints as delegates.
@@ -463,6 +572,12 @@ Minimum automated tests:
 11. `/council memo` cannot create or mutate principal_approved closure.
 12. `/council alias <name>` writes only local alias configuration and
     does not create a project entry or decision.
+13. `council.handoff` returns a `viewer` block; alias resolves when set and
+    is `null` otherwise.
+14. Post-closure handoff render does not expand entries by default; it
+    renders the compact survived-state projection.
+15. Close page approval succeeds even if memo-file write fails; when
+    write succeeds, `~/.council/sessions/<projectKey>/memo.md` exists.
 
 # 12. Dogfood Gate
 
@@ -487,4 +602,3 @@ Pass criteria:
   - what would reopen
 
 If this fails, stop adding protocol.
-
