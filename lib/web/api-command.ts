@@ -4,7 +4,8 @@
  * Auth (in this exact order):
  *   1. host header must match ^(localhost|127\.0\.0\.1)(:\d+)?$  → 403 non_localhost
  *   2. X-Forwarded-For must NOT be present                       → 403 proxy_not_allowed
- *   3. X-COUNCIL-Principal-Email must be set                     → 400 missing_principal_email
+ *   3. principal email from X-COUNCIL-Principal-Email header,
+ *      falling back to local principal-email file                 → 400 missing_principal_email
  *   4. that email must resolve to a users row                    → 401 unknown_principal
  *
  * After auth: parse + dispatch via handleCommand. Errors thrown by
@@ -27,6 +28,7 @@ import type { DB } from "@/lib/db/client";
 import { users } from "@/lib/db/schema";
 import { parseCommand } from "./command-parser";
 import { handleCommand, type HandlerResponse } from "./command-handler";
+import { resolvePrincipalEmail } from "./principal-email";
 
 const LOCALHOST_RE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const HEADER_PRINCIPAL_EMAIL = "x-council-principal-email";
@@ -54,8 +56,10 @@ export async function handleCommandRequest(
     return sendJson(res, 403, { error: "proxy_not_allowed" });
   }
 
-  // 3. Email header.
-  const email = readHeader(req, HEADER_PRINCIPAL_EMAIL);
+  // 3. Principal email. Slash commands set the header explicitly.
+  // Manual local calls may omit it, so fall back to the same local
+  // principal guard used by the close page.
+  const email = readHeader(req, HEADER_PRINCIPAL_EMAIL) ?? resolvePrincipalEmail();
   if (!email) {
     return sendJson(res, 400, { error: "missing_principal_email" });
   }

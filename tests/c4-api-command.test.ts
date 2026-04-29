@@ -7,7 +7,7 @@
  * Pinned auth gates (in order):
  *   1. host header must match localhost — non-localhost → 403
  *   2. X-Forwarded-For must NOT be present → 403
- *   3. X-COUNCIL-Principal-Email required → 400
+ *   3. X-COUNCIL-Principal-Email or local principal-email required → 400
  *   4. email must resolve to a users row → 401
  *
  * Plus end-to-end dispatch: a valid `/council "<topic>"` call writes
@@ -24,7 +24,7 @@ import {
 } from "vitest";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable, Writable } from "node:stream";
@@ -179,12 +179,27 @@ describe("C4 api — auth gates", () => {
   });
 
   it("missing principal email → 400 missing_principal_email", async () => {
+    delete process.env.COUNCIL_PRINCIPAL_EMAIL;
     const r = await call(
       mockRequest({ host: "localhost:3000", body: { command: "/council" } }),
     );
     expect(r.status).toBe(400);
     expect(JSON.parse(r.body)).toMatchObject({
       error: "missing_principal_email",
+    });
+  });
+
+  it("missing principal email header falls back to local principal-email file", async () => {
+    delete process.env.COUNCIL_PRINCIPAL_EMAIL;
+    const u = await seedUser();
+    writeFileSync(join(stateDir, "principal-email"), u.email, "utf8");
+    const r = await call(
+      mockRequest({ host: "localhost:3000", body: { command: "/council" } }),
+    );
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.body)).toMatchObject({
+      ok: true,
+      kind: "status",
     });
   });
 
