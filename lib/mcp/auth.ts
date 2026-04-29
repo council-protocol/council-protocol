@@ -1,7 +1,7 @@
 /**
  * Council MCP — auth context.
  *
- * Single principal (Hui) per local install. Auth resolves from MCP env:
+ * Single principal (the principal) per local install. Auth resolves from MCP env:
  *
  *   COUNCIL_PRINCIPAL_EMAIL  → identifies the principal user row
  *   COUNCIL_MCP_AGENT_LABEL  → which delegate agent (claude-code,

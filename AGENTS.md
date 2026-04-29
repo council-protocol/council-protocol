@@ -7,8 +7,8 @@ loaded by Codex CLI (and any other agent client that respects
 ## Council MCP
 
 This repository owns the **`council`** MCP server. When the user asks
-about a council, an end check, proposing closure, the `JTL fairness
-opening sentence` task, or anything that references
+about a council, principal closure, proposing closure, a sample meeting
+task, or anything that references
 `~/.council/current-project`, **always** use the `council` MCP server
 rather than guessing or asking for a UUID.
 

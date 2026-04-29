@@ -78,24 +78,24 @@ The principal switches windows and types the next short command.
 # 3. Canonical Demo
 
 ```text
-1. Hui opens Claude Code.
-2. Hui types: /council "JTL fairness opening sentence"
+1. the principal opens Claude Code.
+2. the principal types: /council "sample fairness opening sentence"
 3. Claude starts the council, calls handoff, and submits options.
-4. Hui switches to Codex CLI and asks (natural language):
+4. the principal switches to Codex CLI and asks (natural language):
    "use the council MCP: read the council and respond."
 5. Codex reads the handoff, challenges Claude's preferred option, and records dissent.
-6. Hui switches back to Claude and types: /council respond
+6. the principal switches back to Claude and types: /council respond
 7. Claude revises, declares which challenges it resolved, and proposes a surviving cut.
-8. Hui types: /council end "principal rationale"
+8. the principal types: /council end "principal rationale"
 9. The bridge writes principal_approved closure, prefilling from the
    latest agent_provisional. The active-project pointer is cleared.
-10. (Optional) If Hui wants to edit fields or mark overrule, he opens
+10. (Optional) If the principal wants to edit fields or mark overrule, the principal opens
     the close page from a browser; otherwise the council is closed.
 11. A fresh agent later types /council (Claude) or asks Codex to call
     council.handoff, and sees what survived after closure.
 ```
 
-The demo fails if Hui sees UUIDs, JSON, raw tool calls, fixture
+The demo fails if the principal sees UUIDs, JSON, raw tool calls, fixture
 scripts, or database commands.
 
 Note: the two clients are intentionally **asymmetric**. Claude Code
@@ -125,7 +125,7 @@ First-screen commands:
 /council "..."                   start a council
 /council directive "..."         principal steering instruction
 /council respond                 current agent contributes
-/council end                     ask active agents whether the council is ready to end
+/council end                     principal closes the council
 ```
 
 Below the fold:
@@ -155,8 +155,8 @@ Mapping:
 start           -> /council "topic"
 directive       -> /council directive "..."
 status/show     -> /council
-approve         -> /council end, then choose normal approval on the close page
-overrule        -> /council end, then choose overrule on the close page
+approve         -> /council end
+overrule        -> optional close page before closure, not the happy path
 close           -> implied by /council end
 memo            -> /council memo
 alias           -> local window display name; does not write the ledger
@@ -422,8 +422,8 @@ council.propose_close
 
 `council.memo` is the agent's persistence path for the §5.4 summary
 (canonical memo entry; `kind=memo`). It is not closure — it cannot
-create or mutate a decision row, and `principal_approved` remains
-reachable only through the close page (C5).
+create or mutate a decision row. Principal closure happens through the
+local command bridge (`/council end`) or the optional close page.
 
 `council.note` is the agent's context-share path (§5.55). It writes
 `kind=note`, requires only a body, and never mutates decisions.
@@ -433,12 +433,13 @@ through this tool while a council is active, so cross-window
 awareness doesn't depend on the principal repeating themselves.
 
 Principal-only operations are not exposed as MCP tools. Council
-creation, directives, approval, and overrule flow through the local
-HTTP command bridge (`/api/command`) and the close page.
+creation, directives, and normal closure flow through the local HTTP
+command bridge (`/api/command`). Manual field editing and visible
+overrule flow through the optional close page.
 
 There is no public MCP `council.start` in MVP.
 
-No public `ku.*` aliases in the clean open-source MVP.
+No public legacy tool aliases in the clean open-source MVP.
 
 # 8. Data Model
 
@@ -641,8 +642,8 @@ Required behavior (when the principal does open the page):
 The memo file should be state-oriented, not timeline minutes. It should
 include the principal-approved closure fields, final memo/proposed
 closure context, and enough metadata to identify the council. Failure to
-write this file must not block principal closure; the close page should
-surface a warning after the decision is saved.
+write this file must not block principal closure; the command bridge or
+close page should surface a warning after the decision is saved.
 
 Agents cannot approve through MCP and cannot call close-page approval
 endpoints as delegates. The DB CHECK enforces this regardless of which
@@ -663,7 +664,7 @@ Minimum automated tests:
 6. Handoff includes do-not-relitigate and what-would-reopen after closure.
 7. Fresh agent resume can answer the five state questions.
 8. Claude and Codex actor labels are distinct.
-9. `buildCouncilMcpServer` registers no public tool starting with `ku.`.
+9. `buildCouncilMcpServer` registers no public legacy tool aliases.
 10. `/council respond` with no structured state change is rejected.
 11. `/council memo` cannot create or mutate principal_approved closure.
 12. `/council alias <name>` writes only local alias configuration and
@@ -680,19 +681,19 @@ Minimum automated tests:
 Canonical dogfood task:
 
 ```text
-JTL fairness opening sentence council
+sample fairness opening sentence council
 ```
 
 Pass criteria:
 
-- Hui starts the council from an agent window.
+- the principal starts the council from an agent window.
 - Claude and Codex both contribute through short commands.
 - No UUIDs, JSON, or raw MCP calls appear in the user path.
 - The principal never has to type or click a UUID/URL just to close.
   `/council end` is the closure path; the close page is opt-in for
   edit/overrule.
 - Principal can close normally in under 30 seconds.
-- Hui does not feel like he is maintaining the ledger manually.
+- the principal does not feel like he is maintaining the ledger manually.
 - Fresh agent reads handoff and correctly explains:
   - what survived
   - what was rejected

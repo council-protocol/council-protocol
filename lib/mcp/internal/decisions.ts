@@ -97,7 +97,7 @@ export type ApproveDecisionArgs = DecisionFieldArgs & {
  * future principal web auth path (C5).
  *
  * Calling this from a delegate context throws `forbidden` — the same
- * surface-and-reject pattern KU used.
+ * surface-and-reject pattern the prior prototype used.
  */
 export async function approveDecision(
   db: DB,

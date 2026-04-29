@@ -9,7 +9,7 @@
  *   /council respond [<note>]      → current agent contributes
  *   /council memo [<note>]         → current agent synthesizes a memo
  *   /council alias <name>          → local window display name
- *   /council end                   → end-check; agents answer readiness
+ *   /council end                   → direct principal closure
  *
  * The leading `/council` is always present (spec §4 — single
  * namespace). Parser strips it, then dispatches on the first arg.

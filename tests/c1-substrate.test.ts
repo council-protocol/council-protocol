@@ -6,7 +6,7 @@
  *   #5 overrule visible in audit trail (closure_type column)
  *   #7 same-project references enforced (composite FK)
  *
- * Plus C1 acceptance from docs/implementation-plan.md:
+ * Additional C1 acceptance:
  *   - delegate cannot write principal_approved
  *   - same-project references are enforced
  *   - decisions preserve do-not-relitigate and what-would-reopen

@@ -6,79 +6,162 @@ Claude proposes. Codex challenges. Claude revises. You close.
 
 Meeting notes record what happened. Council records what survived.
 
-## What This Is
+## What It Is
 
-Council is a local-first ledger for principal-chaired agent meetings.
-It lets multiple coding agents work in the same project state without
-copy-pasting transcripts.
+Council is a local-first ledger for principal-chaired meetings between
+AI coding agents. It keeps the parts that should survive the meeting:
+accepted claims, rejected branches, unresolved objections,
+do-not-relitigate points, the current cut, and what would reopen a
+decision.
 
-The MVP is intentionally small:
+Council is not an agent group chat, a transcript recorder, a voting
+system, or an autonomous swarm runtime. Agents can propose, object,
+revise, and propose closure. The principal closes.
 
-- one principal
-- one local machine
-- Claude Code and Codex CLI connected to one Council MCP server
-- slash commands inside agent windows
-- a local close page for principal approval or overrule
-- handoff markdown for fresh agents
+Current status: **alpha local MVP**. Breaking changes are expected.
 
-Council is not an agent group chat, debate app, transcript recorder, or
-swarm runtime. Agents can propose, object, revise, and propose closure.
-Only the principal closes.
-
-## Canonical Flow
+## Demo Flow
 
 ```text
-Claude: /council "JTL fairness opening sentence"
-Claude: proposes options and records claims
+Claude Code:
+  /council "Should this section become a standalone essay?"
+  # Claude records a draft position.
 
-Codex:  /council respond
-Codex:  challenges the preferred option
+Codex CLI:
+  Use the council MCP server. Read the active council and respond.
+  # Codex reads the same ledger and challenges or extends the draft.
 
-Claude: /council respond
-Claude: revises and records what objections were resolved
+Claude Code:
+  /council respond
+  # Claude revises after reading Codex's challenge.
 
-Hui:    /council end
-Council opens the local close page
-
-Hui:    reviews, edits, approves or overrules
+Any agent window:
+  /council end "Final rationale."
+  # The principal closes the council. A compact handoff remains.
 
 Fresh agent:
-        /council
-        sees what survived, what was rejected, what is unresolved,
-        what not to relitigate, and what would reopen the decision
+  /council
+  # Sees what survived without reading the transcript.
 ```
 
-## MVP Commands
+During an active council, agents mirror substantive discussion into
+`council.note` before replying, so another window can see what happened
+without the principal repeating it.
 
-First-screen commands:
+## Requirements
+
+- Node.js 20+
+- pnpm
+- PostgreSQL
+- Claude Code for slash commands
+- Codex CLI or another MCP-capable agent for a second reviewer
+
+## Quick Start
+
+```bash
+git clone https://github.com/<you>/council-ledger.git
+cd council-ledger
+pnpm install
+
+cp .env.example .env.local
+# Edit DATABASE_URL and TEST_DATABASE_URL in .env.local.
+
+pnpm db:migrate
+# If your migration runner wraps ALTER TYPE in a transaction, apply:
+#   psql "$DATABASE_URL" -f drizzle/0001_add_note_entry_kind.sql
+
+pnpm council:setup --email you@example.com
+pnpm council:doctor
+```
+
+Start the local HTTP bridge:
+
+```bash
+pnpm council:api
+```
+
+Install the Claude Code slash command:
+
+```bash
+mkdir -p ~/.claude/commands
+pnpm council:print-claude-commands | awk -v H="$HOME" '
+  /^=== FILE: /  { path = substr($0, 11); sub(/^~/, H, path); next }
+  /^=== END FILE$/ { path = ""; next }
+  path           { print > path }
+'
+```
+
+Restart Claude Code after installing the command.
+
+## Codex CLI
+
+Codex CLI does **not** support project-defined slash commands. In Codex
+you do not type `/council`. Configure the MCP server, then ask Codex in
+natural language to use the Council MCP server.
+
+Example `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.council]
+command = "bash"
+args = [
+  "-lc",
+  "cd /absolute/path/to/council-ledger && exec pnpm council:mcp"
+]
+
+[mcp_servers.council.env]
+DATABASE_URL = "postgresql://user:password@localhost:5432/council"
+COUNCIL_PRINCIPAL_EMAIL = "you@example.com"
+COUNCIL_MCP_AGENT_LABEL = "codex-cli"
+COUNCIL_API_BASE_URL = "http://127.0.0.1:3000"
+```
+
+Copy or reference this repository's `AGENTS.md` from any project where
+Codex should participate in councils. That file tells Codex when to use
+`council.handoff`, `council.respond`, `council.challenge`,
+`council.revise`, `council.note`, and `council.propose_close`.
+
+Verify:
+
+```bash
+codex mcp list
+pnpm council:doctor
+```
+
+## Commands
+
+Claude Code slash commands:
 
 ```text
-/council
-/council "topic"
-/council directive "..."
-/council respond
-/council end
+/council                         show active council handoff
+/council "topic"                 start a council
+/council directive "..."         record a principal directive
+/council respond                 ask the current agent to contribute
+/council note "..."              put principal context on record
+/council memo                    ask the current agent to snapshot state
+/council end "rationale"         close the council as principal
+/council alias <name>            name this local window
 ```
 
-Below the fold:
+Codex uses the same ledger through MCP tools, not slash commands.
 
-```text
-/council memo
-/council alias <name>
+## Development
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm council:dogfood-smoke
 ```
 
-Principal approval and overrule happen on the local close page, not via
-a blind slash command.
+`pnpm council:dogfood-smoke` runs a non-interactive substrate smoke:
+start council, record notes, respond, challenge, revise, propose close,
+close, then verify a fresh handoff. It does not replace real
+two-window dogfood.
 
-## Status
+## Privacy
 
-This repository is being rebuilt cleanly from the earlier KU prototype.
-The current source of truth is:
+Council is local-first. The default MVP stores data in your configured
+PostgreSQL database and small local files under `~/.council/`.
 
-- [docs/spec.md](docs/spec.md)
-- [docs/implementation-plan.md](docs/implementation-plan.md)
-- [docs/reuse-map.md](docs/reuse-map.md)
-
-No production implementation has been copied yet. Old KU code is a
-reference source only.
-
+Do not publish your `.env.local`, database dumps, `~/.council/`
+directory, or dogfood memos unless you intentionally want to share them.

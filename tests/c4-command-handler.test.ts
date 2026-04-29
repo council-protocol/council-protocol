@@ -15,7 +15,7 @@
  *   - respond: returns prompt only (no DB write)
  *   - memo: returns prompt only
  *   - alias: writes alias file; rejects if no windowId
- *   - end: refuses on empty council; otherwise writes end-check directive
+ *   - end: refuses on empty council; otherwise writes principal-approved closure
  */
 import {
   describe,

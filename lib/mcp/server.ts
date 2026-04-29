@@ -24,8 +24,7 @@
  * exposed as MCP tools per spec §7. They flow through the local HTTP
  * bridge (`/api/command`, C4) and the close page (`/close/:id`, C5).
  *
- * No `ku.*` aliases. The MVP ships a clean Council surface; KU
- * vocabulary is internal-only.
+ * No legacy aliases. The MVP ships a clean Council surface.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { DB } from "@/lib/db/client";
@@ -62,7 +61,7 @@ export type BuildServerOptions = {
 };
 
 /** Public list of every tool name this server registers. Tests use
- *  this to assert the surface shape (no `ku.*`, no principal-only). */
+ *  this to assert the surface shape (no legacy aliases, no principal-only). */
 export const PUBLIC_TOOL_NAMES = [
   "council.handoff",
   "council.respond",

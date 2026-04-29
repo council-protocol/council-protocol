@@ -1,56 +1,50 @@
-# Council dogfood runbook — JTL fairness opening sentence
+# Council Dogfood Runbook
 
-This runbook walks through the spec §12 dogfood gate end-to-end on a
-single laptop. The automated conformance tests (C1–C6, 203/203) cover
-substrate guarantees; this runbook is the operational layer that has
-to feel right in real terminals.
+This runbook tests whether Council is better than copy-pasting between
+agent windows. It assumes a single local principal, one Claude Code
+window, and one Codex CLI window.
 
-Pass criteria (spec §12):
+Pass criteria:
 
-- Hui starts the council from an agent window.
-- Claude and Codex both contribute through short commands.
-- No UUIDs, JSON, or raw MCP calls appear in the user path.
-- Principal can close normally or overrule in under 30 seconds.
-- Hui does not feel like he is maintaining the ledger manually.
-- Fresh agent reads handoff and correctly answers the five state
-  questions (what survived, rejected, unresolved, do-not-relitigate,
-  what-would-reopen).
+- The principal starts the council from an agent window.
+- Claude and Codex both contribute through Council state, not pasted
+  transcripts.
+- No UUIDs, JSON blobs, fixture scripts, or raw MCP calls appear in the
+  user path.
+- The principal can close with `/council end` in under 30 seconds.
+- The principal does not feel like they are manually maintaining the
+  ledger.
+- A fresh agent can read `/council` and answer:
+  - what survived
+  - what was rejected
+  - what remains unresolved
+  - what not to relitigate
+  - what would reopen the decision
 
-## 1. One-time setup
+## 1. Setup
 
 ```bash
-# Inside the repo root
 pnpm install
-createdb council               # or any local Postgres database
-echo 'DATABASE_URL=postgres://localhost/council' > .env.local
+cp .env.example .env.local
+# Edit DATABASE_URL and TEST_DATABASE_URL.
 
-pnpm db:generate
 pnpm db:migrate
+# If ALTER TYPE ADD VALUE fails inside your migration runner, apply:
+#   psql "$DATABASE_URL" -f drizzle/0001_add_note_entry_kind.sql
 
-# Pin the principal email Council uses for /api/command + /close.
-mkdir -p ~/.council
-echo 'naodaihuang@gmail.com' > ~/.council/principal-email
-chmod 600 ~/.council/principal-email
+pnpm council:setup --email you@example.com
+pnpm council:doctor
 ```
 
-Insert the principal's `users` row once (Council does not auto-create
-accounts; the email file is the lookup key into a row that must
-already exist):
+Leave the API bridge running:
 
 ```bash
-psql council -c "
-  INSERT INTO users (email, tz)
-  VALUES ('naodaihuang@gmail.com', 'Asia/Shanghai')
-  ON CONFLICT (email) DO NOTHING;
-"
+pnpm council:api
 ```
 
-## 2. Wire the agent windows
+## 2. Claude Code Window
 
-### 2a. Claude Code — slash command
-
-Claude Code reads `/<name>` from `~/.claude/commands/<name>.md`.
-Install:
+Install the slash command:
 
 ```bash
 mkdir -p ~/.claude/commands
@@ -61,166 +55,125 @@ pnpm council:print-claude-commands | awk -v H="$HOME" '
 '
 ```
 
-Restart Claude Code so it re-scans the commands directory.
+Restart Claude Code, then set a window id and alias:
 
-### 2b. Codex CLI — `AGENTS.md` + MCP, NOT slash command
+```bash
+export COUNCIL_WINDOW_ID="claude-pane"
+export COUNCIL_API_BASE_URL="http://127.0.0.1:3000"
+export COUNCIL_PRINCIPAL_EMAIL="you@example.com"
+```
 
-Codex CLI's `/` namespace is a **client-only** control surface
-(`/model`, `/status`, `/mcp`, `/review`, ...). It does not route to
-plugin-defined slash commands — even OpenAI's own curated plugins
-that ship `commands/` directories cannot be triggered as `/<name>`
-in the CLI. Earlier dogfood iterations tried to make `/council`
-work in Codex via a marketplace plugin; that machinery has been
-removed.
+Inside Claude Code:
 
-Codex relies on two pieces:
+```text
+/council alias claude
+```
 
-1. **`[mcp_servers.council]` in `~/.codex/config.toml`** — boots the
-   council MCP server and exposes `council.*` tools to the model.
-   Sample (paths absolute so Codex doesn't need the repo as cwd):
+## 3. Codex CLI Window
 
-   ```toml
-   [mcp_servers.council]
-   command = "bash"
-   args = [
-     "-lc",
-     "cd /home/hui/claude/set/council-ledger && exec node \
-       --import /home/hui/claude/set/council-ledger/node_modules/.pnpm/tsx@4.21.0/node_modules/tsx/dist/loader.mjs \
-       /home/hui/claude/set/council-ledger/scripts/council-mcp.ts"
-   ]
+Codex does not use `/council` slash commands. It uses MCP tools and
+`AGENTS.md`.
 
-   [mcp_servers.council.env]
-   COUNCIL_API_BASE_URL    = "http://127.0.0.1:3000"
-   COUNCIL_MCP_AGENT_LABEL = "codex-cli"
-   COUNCIL_PRINCIPAL_EMAIL = "<your-email>"
-   DATABASE_URL            = "postgresql://hui:council_local@localhost:5432/council"
-   ```
+Add a Council server to `~/.codex/config.toml`:
 
-2. **An `AGENTS.md`** that tells Codex when and how to use the
-   `council` MCP server. The canonical version lives at
-   `council-ledger/AGENTS.md` — copy or reference it from any
-   project where you'll dogfood Council.
+```toml
+[mcp_servers.council]
+command = "bash"
+args = [
+  "-lc",
+  "cd /absolute/path/to/council-ledger && exec pnpm council:mcp"
+]
 
-Restart Codex CLI after editing either file. Verify with:
+[mcp_servers.council.env]
+DATABASE_URL = "postgresql://user:password@localhost:5432/council"
+COUNCIL_PRINCIPAL_EMAIL = "you@example.com"
+COUNCIL_MCP_AGENT_LABEL = "codex-cli"
+COUNCIL_API_BASE_URL = "http://127.0.0.1:3000"
+COUNCIL_WINDOW_ID = "codex-pane"
+```
+
+Copy or reference the repository `AGENTS.md` from the project where
+Codex is running. Restart Codex, then verify:
 
 ```bash
 codex mcp list
 ```
 
-`council` should appear in the list.
+## 4. Run The Council
 
-In Codex you do **not** type `/council`. You ask in natural
-language:
+In Claude Code:
 
 ```text
-Use the council MCP server: read the active council via
-council.handoff, then propose your draft via council.respond.
+/council "Should this section become a standalone essay?"
 ```
 
-The `AGENTS.md` rule makes Codex pick the right server without you
-having to spell out tool names every time. The active project
-pointer (`~/.council/current-project`) is auto-resolved server-side,
-so you never need to paste a UUID.
+Claude should:
 
-## 3. Boot the local API server
+1. read the handoff,
+2. write any needed `council.note`,
+3. contribute with `council.respond`.
 
-```bash
-pnpm council:api
-# Default: http://127.0.0.1:3000
-#   POST /api/command   (slash-command bridge)
-#   GET  /close/:id     (principal closure page)
+In Codex CLI, use natural language:
+
+```text
+Use the council MCP server. Read the active council and respond.
 ```
 
-Leave this terminal running.
+Codex should read the same Council state, then write either
+`council.respond`, `council.challenge`, or `council.note`.
 
-## 4. Wire each agent window
+Continue alternating windows as needed. During the meeting, substantive
+principal-agent discussion should be mirrored with `council.note`
+before the agent replies, so the other window sees it on the next
+handoff.
 
-Open two more terminals — one running Claude Code, one running Codex
-CLI. Each window needs a stable `COUNCIL_WINDOW_ID` so the alias /
-addressing logic can tell them apart:
+Close from any agent window:
 
-```bash
-# In the Claude window:
-export COUNCIL_WINDOW_ID="claude-pane"
-export COUNCIL_API_BASE_URL="http://127.0.0.1:3000"
-export COUNCIL_PRINCIPAL_EMAIL="naodaihuang@gmail.com"
-
-# In the Codex window:
-export COUNCIL_WINDOW_ID="codex-pane"
-export COUNCIL_API_BASE_URL="http://127.0.0.1:3000"
-export COUNCIL_PRINCIPAL_EMAIL="naodaihuang@gmail.com"
+```text
+/council end "The principal's final rationale."
 ```
 
-Set per-window aliases so prompts read natural:
+`/council end` is the normal closure path. The optional `/close/:id`
+page still exists for manual field editing or overrule, but it is not
+required for the happy path.
 
-```bash
-# Claude window
-/council alias claude
+## 5. Fresh-Agent Check
 
-# Codex window
-/council alias codex
-```
+Open a third agent window with a new label. In Claude Code, run:
 
-## 5. The actual JTL run
-
-```bash
-# Hui, in the Claude window
-/council "JTL fairness opening sentence"
-# → Claude window receives a `session_started` response and the
-#   diverge directive: think independently first.
-# Claude calls council.handoff, then council.respond with claims.
-
-# Hui, in the Codex window — no transcript pasting
-/council respond
-# → Codex calls council.handoff (sees Claude's draft), then
-#   council.challenge or council.respond with its own claims.
-
-# Hui, in the Claude window again
-/council respond
-# → Claude reads handoff (now includes Codex's challenges), revises
-#   via council.revise, resolving the open blockers.
-
-# Hui closes
-/council end
-# → Bridge writes an end-check directive. The current agent answers
-#   ready_to_end or not_ready_to_end with blockers.
-# Hui can then switch to any other active agent window and run:
-/council respond
-# → That agent sees the same end-check directive and answers readiness.
-```
-
-## 6. Verify fresh-agent resume
-
-In a third agent window — never participated in this council — run:
-
-```bash
+```text
 /council
 ```
 
-The handoff markdown should answer the five state questions cold. If
-any of them comes out as `(none)` when there was a real survived
-state, the dogfood gate has not passed.
+In Codex, ask:
 
-## 7. What to watch for
+```text
+Use the council MCP server and read the active council handoff.
+```
 
-Disqualifying feels:
+The handoff should be compact after closure. It should not expand the
+full meeting discussion; it should show the survived state.
 
-- The user types a UUID anywhere.
-- The user pastes a JSON blob between agents.
-- The user looks at MCP tool names in the response.
-- The principal cannot close or overrule from one screen.
-- Closure took longer than 30 seconds because the form was hostile.
+## 6. Disqualifying Feels
 
-Allowed feels (these are dogfood-positive):
+Stop and fix the product if any of these happen:
 
-- The agent says "standby — directive is for codex" when it isn't
-  addressed.
-- The agent prints the close URL and the principal clicks it.
-- The memo file at `~/.council/sessions/jtl-fairness-opening-sentence/memo.md`
-  contains both the survived-state fields AND the handoff snapshot.
+- The principal has to paste a transcript between agents.
+- The principal has to type or inspect a UUID.
+- The principal has to inspect JSON or raw MCP output.
+- The other agent cannot see substantive context from the first window.
+- `/council end` does not close the council.
+- The principal feels like they are maintaining the ledger manually.
 
-## 8. After the dogfood pass
+## 7. Automated Smoke
 
-If the gate passes, mark `C6` complete in the implementation plan and
-the milestone as shipped. If a step felt wrong, the fix belongs in
-spec + tests before shipping any external surface.
+Before a release, run:
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm council:dogfood-smoke
+```
+
+The smoke run proves the substrate loop still works. The real dogfood
+above proves the human-facing loop feels acceptable.

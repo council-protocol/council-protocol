@@ -1,8 +1,8 @@
 /**
  * C2 — server shape conformance.
  *
- * Per spec §11 conformance test #9 + implementation-plan.md C2 + C4:
- *   - no public tool name starts with `ku.`
+ * Per spec §11 conformance test #9:
+ *   - no public legacy tool names are registered
  *   - the public surface is exactly the 6 spec tools (5 verbs +
  *     `council.memo` added in C4 to back the /council memo and
  *     /council end persistence flow)
@@ -78,7 +78,7 @@ describe("C2 server shape — public Council surface", () => {
     }
   });
 
-  it("registers no public tool name starting with `ku.`", async () => {
+  it("registers no public legacy tool names", async () => {
     const { client, close } = await bootClient();
     try {
       const result = await client.listTools();

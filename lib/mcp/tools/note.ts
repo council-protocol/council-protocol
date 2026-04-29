@@ -13,7 +13,7 @@
  *   - agent observes a non-formal but relevant pattern in the source
  *     material → records it as a note rather than a draft
  *
- * Design choices (per Hui's spec):
+ * Design choices (per the Council spec):
  *   - body required, claims NOT required (that's the whole point —
  *     it's lighter than respond)
  *   - kind='note' is NOT state-changing; the C1 invariant

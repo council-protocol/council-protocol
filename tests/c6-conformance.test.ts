@@ -9,8 +9,8 @@
  *  #15  Close-page approval succeeds even if memo-file write fails;
  *       when write succeeds, ~/.council/sessions/<key>/memo.md exists.
  *
- * The dogfood gate itself ("Hui starts from Claude Code, Codex
- * responds without pasted transcript, ...") is operational — Hui
+ * The dogfood gate itself ("the principal starts from Claude Code, Codex
+ * responds without pasted transcript, ...") is operational — the principal
  * runs it from real terminals. This file locks the substrate
  * guarantees the dogfood depends on so that they don't regress
  * silently between dogfood passes.
@@ -187,7 +187,7 @@ function structuredOf(result: unknown): Record<string, unknown> {
 describe("C6 conformance #7 — fresh agent resume answers the five state questions", () => {
   it("a brand-new MCP client (different label) reads handoff and gets all 5 answers from the principal_approved projection", async () => {
     const principal = await seedPrincipal();
-    const project = await seedProject(principal.id, "jtl-fairness");
+    const project = await seedProject(principal.id, "sample-fairness");
 
     // Original Claude window writes a draft so the council is non-empty.
     const claude = await bootMcpClient(principal, "claude-code");
@@ -261,7 +261,7 @@ describe("C6 conformance #7 — fresh agent resume answers the five state questi
 describe("C6 conformance #8 — Claude and Codex actor labels are distinct", () => {
   it("two MCP clients with different labels write entries carrying distinct actor_id", async () => {
     const principal = await seedPrincipal();
-    const project = await seedProject(principal.id, "jtl-labels");
+    const project = await seedProject(principal.id, "sample-labels");
 
     const claude = await bootMcpClient(principal, "claude-code");
     const codex = await bootMcpClient(principal, "codex-cli");
@@ -322,7 +322,7 @@ describe("C6 conformance #8 — Claude and Codex actor labels are distinct", () 
 describe("C6 conformance #15 — memo-file write failure must not block closure", () => {
   it("decision lands even when ~/.council/sessions/ cannot be created", async () => {
     const principal = await seedPrincipal();
-    const project = await seedProject(principal.id, "jtl-memo-fail");
+    const project = await seedProject(principal.id, "sample-memo-fail");
 
     // Pre-create <stateDir>/sessions as a regular FILE so mkdirSync
     // recursive cannot create a directory with that name. The memo
@@ -363,14 +363,14 @@ describe("C6 conformance #15 — memo-file write failure must not block closure"
     expect(rows[0]!.closureType).toBe("normal");
 
     // The memo file did NOT get written (the directory cannot exist).
-    const memoPath = join(stateDir, "sessions", "jtl-memo-fail", "memo.md");
+    const memoPath = join(stateDir, "sessions", "sample-memo-fail", "memo.md");
     expect(existsSync(memoPath)).toBe(false);
   });
 
   it("when the sessions tree is writable, memo.md is created (positive control)", async () => {
     // Positive control so the negative test above is meaningful.
     const principal = await seedPrincipal();
-    const project = await seedProject(principal.id, "jtl-memo-ok");
+    const project = await seedProject(principal.id, "sample-memo-ok");
 
     // Pre-create the sessions dir as a real directory; just to
     // exercise the existsSync-skips-mkdir branch.
@@ -389,9 +389,9 @@ describe("C6 conformance #15 — memo-file write failure must not block closure"
     expect(r.status).toBe(303);
     expect(r.headers.get("location")).toMatch(/banner=closed/);
 
-    const memoPath = join(stateDir, "sessions", "jtl-memo-ok", "memo.md");
+    const memoPath = join(stateDir, "sessions", "sample-memo-ok", "memo.md");
     expect(existsSync(memoPath)).toBe(true);
     const memo = readFileSync(memoPath, "utf8");
-    expect(memo).toContain("# Council memo — jtl-memo-ok");
+    expect(memo).toContain("# Council memo — sample-memo-ok");
   });
 });
