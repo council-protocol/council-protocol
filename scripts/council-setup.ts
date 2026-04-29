@@ -54,6 +54,7 @@ async function main(): Promise<void> {
   }
 
   writePrincipalEmail(email);
+  await ensureNoteEntryKind(dbUrl);
   const user = await ensureUser(dbUrl, email, args.tz);
 
   process.stdout.write(
@@ -62,6 +63,7 @@ async function main(): Promise<void> {
       `- principal email: ${email}`,
       `- users row: ${user.id}`,
       `- timezone: ${user.tz}`,
+      "- entry_kind.note: present",
       `- state file: ${principalEmailPath()}`,
       "",
       "Next:",
@@ -151,6 +153,32 @@ async function ensureUser(
     const row = result.rows[0];
     if (!row) throw new Error("users upsert returned no row");
     return row;
+  } finally {
+    await pool.end();
+  }
+}
+
+async function ensureNoteEntryKind(connectionString: string): Promise<void> {
+  const pool = new Pool({ connectionString });
+  try {
+    const enumExists = await pool.query<{ ok: boolean }>(
+      `
+        select exists (
+          select 1 from pg_type where typname = 'entry_kind'
+        ) as ok
+      `,
+    );
+    if (!enumExists.rows[0]?.ok) {
+      throw new Error(
+        "entry_kind enum not found; run base migrations first (`pnpm db:migrate`)",
+      );
+    }
+
+    // Keep the one enum extension out of Drizzle's migration runner:
+    // some Postgres / runner combinations still reject ALTER TYPE ADD
+    // VALUE inside transaction-managed migration batches. Setup is
+    // idempotent and explicit, so re-running it is safe.
+    await pool.query("alter type entry_kind add value if not exists 'note'");
   } finally {
     await pool.end();
   }

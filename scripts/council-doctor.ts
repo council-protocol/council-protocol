@@ -111,7 +111,7 @@ async function checkDatabase(connectionString: string): Promise<void> {
       name: "entry_kind.note migration",
       detail: noteEnum.rows[0]?.ok
         ? "note enum value present"
-        : "missing; apply drizzle/0001_add_note_entry_kind.sql with psql",
+        : "missing; run pnpm council:setup --email you@example.com",
     });
   } catch (err) {
     checks.push({

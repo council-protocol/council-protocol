@@ -29,12 +29,14 @@ cp .env.example .env.local
 # Edit DATABASE_URL and TEST_DATABASE_URL.
 
 pnpm db:migrate
-# If ALTER TYPE ADD VALUE fails inside your migration runner, apply:
-#   psql "$DATABASE_URL" -f drizzle/0001_add_note_entry_kind.sql
 
 pnpm council:setup --email you@example.com
 pnpm council:doctor
 ```
+
+`council:setup` applies the idempotent `entry_kind.note` enum extension
+outside Drizzle's transaction-managed migration flow, then ensures the
+principal user row exists.
 
 Leave the API bridge running:
 

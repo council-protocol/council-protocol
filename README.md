@@ -67,12 +67,15 @@ cp .env.example .env.local
 # Edit DATABASE_URL and TEST_DATABASE_URL in .env.local.
 
 pnpm db:migrate
-# If your migration runner wraps ALTER TYPE in a transaction, apply:
-#   psql "$DATABASE_URL" -f drizzle/0001_add_note_entry_kind.sql
 
 pnpm council:setup --email you@example.com
 pnpm council:doctor
 ```
+
+`council:setup` also applies Council's idempotent `entry_kind.note`
+enum extension. It is intentionally outside the Drizzle migration
+stream because `ALTER TYPE ... ADD VALUE` is fragile inside
+transaction-managed migration batches.
 
 Start the local HTTP bridge:
 
