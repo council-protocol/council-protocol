@@ -25,7 +25,7 @@
  * The handler returns a tagged-union response. The HTTP wrapper
  * (api-command.ts) serializes it as JSON to the slash-command body.
  */
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import type { DB } from "@/lib/db/client";
 import type { ParsedCommand } from "./command-parser";
 import {
@@ -44,7 +44,7 @@ import {
   promptForStart,
   promptForDirectiveAck,
 } from "./next-action";
-import { project } from "@/lib/db/schema";
+import { project, decision } from "@/lib/db/schema";
 import { submitEntry } from "@/lib/mcp/internal/entries";
 import { packHandoff } from "@/lib/mcp/tools/handoff";
 
@@ -153,7 +153,17 @@ async function handleStatus(input: HandlerInput): Promise<HandlerResponse> {
     };
   }
   const ctx = await buildPrincipalWebContext(input.db, input.principal);
-  const pack = await packHandoff(input.db, ctx, { projectId });
+  // Render the handoff with the calling window's viewer identity.
+  // Without this override, status would show the principal's hybrid
+  // agent on every call — the You-are/Addressed-to/Your-action lines
+  // would not reflect which agent window actually ran /council.
+  const pack = await packHandoff(input.db, ctx, {
+    projectId,
+    viewerOverride: {
+      windowId: input.windowId,
+      agentLabel: input.agentLabel,
+    },
+  });
   return {
     ok: true,
     kind: "status",
@@ -172,6 +182,48 @@ async function handleStart(
 ): Promise<HandlerResponse> {
   const ctx = await buildPrincipalWebContext(input.db, input.principal);
   const key = slugifyTopic(topic);
+
+  // Spec §5.1: refuse a new topic when an active council is already
+  // pinned. "Active" = the current-project pointer references a
+  // project owned by the principal that has no principal_approved
+  // decision yet. Same-key invocation falls through to idempotent
+  // reuse below; only a *different* topic on top of an active council
+  // is the ambiguity we refuse.
+  const pinnedId = readCurrentProjectId();
+  if (pinnedId) {
+    const [pinned] = await input.db
+      .select()
+      .from(project)
+      .where(
+        and(
+          eq(project.id, pinnedId),
+          eq(project.principalUserId, input.principal.id),
+        ),
+      )
+      .limit(1);
+    if (pinned && pinned.key !== key) {
+      const [closed] = await input.db
+        .select({ id: decision.id })
+        .from(decision)
+        .where(
+          and(
+            eq(decision.projectId, pinned.id),
+            eq(decision.kind, "principal_approved"),
+          ),
+        )
+        .orderBy(desc(decision.createdAt))
+        .limit(1);
+      if (!closed) {
+        return {
+          ok: false,
+          error:
+            `An active council exists: ${pinned.key}.\n` +
+            `Run /council end to finalize it before starting a new one.\n` +
+            `To switch context manually, edit ~/.council/current-project.`,
+        };
+      }
+    }
+  }
 
   // Idempotent: if a project with this key already exists for the
   // principal, reuse it. Otherwise insert a new one.

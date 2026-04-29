@@ -1,9 +1,11 @@
 /**
  * C2 — server shape conformance.
  *
- * Per spec §11 conformance test #9 + implementation-plan.md C2:
+ * Per spec §11 conformance test #9 + implementation-plan.md C2 + C4:
  *   - no public tool name starts with `ku.`
- *   - the public surface is exactly the 5 spec tools
+ *   - the public surface is exactly the 6 spec tools (5 verbs +
+ *     `council.memo` added in C4 to back the /council memo and
+ *     /council end persistence flow)
  *   - no principal-only operation is registered as an MCP tool
  *
  * Boots an in-memory MCP server, asks for tools/list, and asserts on
@@ -63,7 +65,7 @@ async function bootClient() {
 }
 
 describe("C2 server shape — public Council surface", () => {
-  it("exposes exactly the 5 spec-listed tools (no more, no less)", async () => {
+  it("exposes exactly the 6 spec-listed tools (no more, no less)", async () => {
     const { client, close } = await bootClient();
     try {
       const result = await client.listTools();
@@ -116,6 +118,7 @@ describe("C2 server shape — public Council surface", () => {
       "council.respond",
       "council.challenge",
       "council.revise",
+      "council.memo",
       "council.propose_close",
     ]);
   });

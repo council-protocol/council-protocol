@@ -345,8 +345,14 @@ council.handoff
 council.respond
 council.challenge
 council.revise
+council.memo
 council.propose_close
 ```
+
+`council.memo` is the agent's persistence path for the §5.4 summary
+(canonical memo entry; `kind=memo`). It is not closure — it cannot
+create or mutate a decision row, and `principal_approved` remains
+reachable only through the close page (C5).
 
 Principal-only operations are not exposed as MCP tools. Council
 creation, directives, approval, and overrule flow through the local

@@ -1,13 +1,14 @@
 /**
  * C2 — public Council MCP tool behavior.
  *
- * Tests each of the 5 tools end-to-end through an in-memory MCP
- * client. Covers happy path + per-tool error envelope:
+ * Tests each public tool end-to-end through an in-memory MCP client.
+ * Covers happy path + per-tool error envelope:
  *
  *   council.handoff       — read state; cross-principal → not_found
  *   council.respond       — claims required; structuredJson stamped
  *   council.challenge     — challenges + target_entry_id required
  *   council.revise        — claims + resolves_entry_ids required
+ *   council.memo          — claims required; never mutates decisions
  *   council.propose_close — whatWouldReopen required; closure_type
  *                            cannot be set on agent_provisional
  */
@@ -738,6 +739,136 @@ describe("council.revise", () => {
       expect(result.isError).toBeTruthy();
       const sc = structuredOf(result);
       expect(sc.code).toBe("invalid_input");
+    } finally {
+      await close();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// council.memo
+// ---------------------------------------------------------------------------
+
+describe("council.memo", () => {
+  it("writes a memo entry with claims + structured snake_case fields", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.memo",
+        arguments: {
+          projectId: s.projectId,
+          body: "Council so far: B-modified is the surviving cut.",
+          structuredJson: {
+            claims: [
+              "B-modified is the surviving cut",
+              "do not reopen capability vocabulary",
+            ],
+            surviving_points: ["B-modified is the surviving cut"],
+            rejected_branches: ["option A (capability vocab too early)"],
+            unresolved_objections: [],
+            do_not_relitigate: ["do not reintroduce 'secure capability'"],
+            current_cut: "modified B locked",
+            what_would_reopen: "if Sen paragraph moves earlier",
+            suggested_next_step: "ask principal to /council end",
+          },
+        },
+      });
+      expect(result.isError).toBeFalsy();
+      const sc = structuredOf(result);
+      const entry = sc.entry as {
+        kind: string;
+        actorKind: string;
+        structuredJson: Record<string, unknown>;
+      };
+      expect(entry.kind).toBe("memo");
+      expect(entry.actorKind).toBe("delegate");
+      expect(entry.structuredJson["claims"]).toEqual([
+        "B-modified is the surviving cut",
+        "do not reopen capability vocabulary",
+      ]);
+      expect(entry.structuredJson["current_cut"]).toBe("modified B locked");
+      expect(entry.structuredJson["what_would_reopen"]).toBe(
+        "if Sen paragraph moves earlier",
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects memo with missing or empty claims", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.memo",
+        arguments: {
+          projectId: s.projectId,
+          body: "memo without claims",
+          structuredJson: {},
+        },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+      expect(sc.message as string).toMatch(/claims/);
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects memo with empty body", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.memo",
+        arguments: {
+          projectId: s.projectId,
+          body: "   ",
+          structuredJson: { claims: ["x"] },
+        },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+    } finally {
+      await close();
+    }
+  });
+
+  it("never writes a decision row (memo is not closure)", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const before = await db
+        .select()
+        .from(schema.decision)
+        .where(eq(schema.decision.projectId, s.projectId));
+      expect(before).toHaveLength(0);
+
+      const result = await client.callTool({
+        name: "council.memo",
+        arguments: {
+          projectId: s.projectId,
+          body: "memo body",
+          structuredJson: {
+            claims: ["x"],
+            // Even with closure-shaped fields, the memo path must not
+            // create a decision row. Closure is principal-only via the
+            // close page (C5).
+            current_cut: "should not become a decision",
+            what_would_reopen: "anything",
+          },
+        },
+      });
+      expect(result.isError).toBeFalsy();
+
+      const after = await db
+        .select()
+        .from(schema.decision)
+        .where(eq(schema.decision.projectId, s.projectId));
+      expect(after).toHaveLength(0);
     } finally {
       await close();
     }

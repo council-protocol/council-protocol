@@ -30,6 +30,7 @@ import {
 import { respond, respondInputShape } from "./tools/respond";
 import { challenge, challengeInputShape } from "./tools/challenge";
 import { revise, reviseInputShape } from "./tools/revise";
+import { memo, memoInputShape } from "./tools/memo";
 import {
   proposeClose,
   proposeCloseInputShape,
@@ -55,6 +56,7 @@ export const PUBLIC_TOOL_NAMES = [
   "council.respond",
   "council.challenge",
   "council.revise",
+  "council.memo",
   "council.propose_close",
 ] as const;
 
@@ -73,6 +75,7 @@ export async function buildCouncilMcpServer(
   registerRespond(server, opts.db, ctx);
   registerChallenge(server, opts.db, ctx);
   registerRevise(server, opts.db, ctx);
+  registerMemo(server, opts.db, ctx);
   registerProposeClose(server, opts.db, ctx);
 
   return server;
@@ -213,6 +216,27 @@ function registerRevise(
     },
     withMcpErrorHandling(async (args: Record<string, unknown>) => {
       const out = await revise(db, ctx, args);
+      return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
+    }),
+  );
+}
+
+function registerMemo(
+  server: McpServer,
+  db: DB,
+  ctx: CouncilAuthContext,
+): void {
+  server.registerTool(
+    "council.memo",
+    {
+      title: "Current agent records a canonical memo",
+      description:
+        "Append a kind='memo' entry that snapshots the council's current judgment state. structuredJson MUST carry non-empty `claims`. Optional fields (snake_case): surviving_points, rejected_branches, unresolved_objections, do_not_relitigate, current_cut, what_would_reopen, suggested_next_step. A memo is NOT closure — it cannot create or mutate any decision row, including principal_approved. Closure is principal-only via the close page (C5). Returns { entry: EntryRow }.",
+      inputSchema: memoInputShape,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    withMcpErrorHandling(async (args: Record<string, unknown>) => {
+      const out = await memo(db, ctx, args);
       return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
     }),
   );

@@ -47,6 +47,27 @@ export const handoffInputShape = {
 type HandoffArgs = {
   projectId?: unknown;
   purpose?: unknown;
+  /**
+   * Override env-based viewer resolution. Used by the HTTP command
+   * bridge (lib/web/command-handler.ts /council status path) where
+   * the calling agent's window context comes via request body, not
+   * server env. The MCP-tool path leaves this undefined and the
+   * resolver falls back to process.env (which IS the agent's env
+   * because each agent client spawns its own MCP subprocess).
+   *
+   * agentLabel: when present, replaces ctx.delegateAgent.label in
+   *   the viewer block. Required for the HTTP path because that
+   *   path runs under principal context where ctx.delegateAgent is
+   *   the principal's hybrid agent (label="Local Council agent")
+   *   — which is NOT the calling window's agent label.
+   * windowId: when present (including null), replaces the env-based
+   *   resolveWindowId() result. The alias is then resolved from the
+   *   alias file using this windowId.
+   */
+  viewerOverride?: {
+    windowId?: string | null;
+    agentLabel?: string | null;
+  };
 };
 
 const PURPOSES = [
@@ -156,7 +177,7 @@ export async function packHandoff(
     entries.find((e) => e.kind === "directive") ?? null;
 
   // Viewer resolution.
-  const viewer = resolveViewer(ctx, latestDirective);
+  const viewer = resolveViewer(ctx, latestDirective, args.viewerOverride);
 
   // Must-read selection.
   const mustReadEntries = selectMustRead(
@@ -228,10 +249,22 @@ function parsePurpose(value: unknown): HandoffPurpose {
 function resolveViewer(
   ctx: CouncilAuthContext,
   latestDirective: HandoffEntry | null,
+  override?: { windowId?: string | null; agentLabel?: string | null },
 ): HandoffViewer {
-  const agentLabel = ctx.delegateAgent?.label ?? null;
-  const windowResolution = resolveWindowId();
-  const windowId = windowResolution.id;
+  // agentLabel: HTTP bridge supplies the calling window's label;
+  // MCP path falls back to ctx.delegateAgent.label (which IS the
+  // per-label llm_agent on the MCP path, e.g., 'claude-code').
+  const agentLabel =
+    override?.agentLabel !== undefined
+      ? override.agentLabel
+      : (ctx.delegateAgent?.label ?? null);
+  // windowId: HTTP bridge supplies it from the request body; MCP
+  // path falls back to env-based resolveWindowId() (which is the
+  // agent's env because the MCP client spawns its own subprocess).
+  const windowId =
+    override !== undefined
+      ? (override.windowId ?? null)
+      : resolveWindowId().id;
   const alias = resolveAlias(windowId);
 
   // Determine whether the latest directive (if any) targets this

@@ -29,7 +29,7 @@ You are an agent participating in a Council session. The local
 for Council; it owns project creation, principal directives, and
 state-file writes. You (the agent) own MCP-side writes via
 \`council.respond\` / \`council.challenge\` / \`council.revise\` /
-\`council.propose_close\`.
+\`council.memo\` / \`council.propose_close\`.
 
 ## Step 1 — resolve env
 
@@ -94,7 +94,8 @@ Parse the JSON. Branch on \`kind\`:
 - \`agent_action\` → EXECUTE \`nextActionPrompt\` as your task for THIS
   turn. This includes calling MCP tools (\`council.handoff\`, then
   \`council.respond\` / \`council.challenge\` / \`council.revise\` /
-  \`council.propose_close\`) per the prompt instructions.
+  \`council.memo\` / \`council.propose_close\`) per the prompt
+  instructions.
 - \`ended\` → EXECUTE \`nextActionPrompt\` (synthesize memo + propose
   closure). After \`council.propose_close\` lands, tell the principal
   to open the close page (URL printed by C5).

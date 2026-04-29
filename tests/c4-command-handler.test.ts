@@ -141,6 +141,43 @@ describe("C4 handler — /council (status)", () => {
       expect(r.projectKey).toBe("c4-status-test");
     }
   });
+
+  it("renders the calling window's alias + agentLabel via viewerOverride", async () => {
+    // Reproduces the C4 review #3 fix. The principal context is what
+    // /api/command runs under, but the handoff render must reflect
+    // the agent window that actually sent the request, not the
+    // principal's hybrid agent.
+    const principal = await seedPrincipal();
+    const [p] = await db
+      .insert(schema.project)
+      .values({
+        principalUserId: principal.id,
+        key: "c4-status-viewer",
+        name: "C4 status viewer",
+      })
+      .returning();
+    writeCurrentProjectId(p!.id);
+
+    // Write an alias for the calling window so the render shows it.
+    const { setAlias } = await import("@/lib/web/state-files");
+    setAlias("/dev/pts/7", "codex-window");
+
+    const r = await handleCommand(
+      input({ kind: "status" }, principal, {
+        windowId: "/dev/pts/7",
+        alias: "codex-window",
+        agentLabel: "codex-cli",
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok && r.kind === "status") {
+      // viewer block must reflect the calling window, not the
+      // principal's hybrid agent (which would render as
+      // "Local Council agent").
+      expect(r.markdown).toContain("**codex-window** (codex-cli)");
+      expect(r.markdown).not.toContain("Local Council agent");
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -196,6 +233,62 @@ describe("C4 handler — /council \"<topic>\" (start)", () => {
       .from(schema.entry)
       .where(eq(schema.entry.projectId, first.projectId));
     expect(entries).toHaveLength(1);
+  });
+
+  it("refuses a different topic when an active council is already pinned (spec §5.1)", async () => {
+    const principal = await seedPrincipal();
+    const first = await handleCommand(
+      input({ kind: "start", topic: "first topic" }, principal),
+    );
+    if (!first.ok || first.kind !== "session_started") throw new Error("first failed");
+    expect(readCurrentProjectId()).toBe(first.projectId);
+
+    const second = await handleCommand(
+      input({ kind: "start", topic: "second topic" }, principal),
+    );
+    expect(second.ok).toBe(false);
+    if (!second.ok) {
+      expect(second.error).toContain("An active council exists: first-topic");
+      expect(second.error).toContain("/council end to finalize");
+      expect(second.error).toContain("~/.council/current-project");
+    }
+
+    // No second project was created; pointer still points to the first.
+    const allProjects = await db
+      .select()
+      .from(schema.project)
+      .where(eq(schema.project.principalUserId, principal.id));
+    expect(allProjects).toHaveLength(1);
+    expect(readCurrentProjectId()).toBe(first.projectId);
+  });
+
+  it("allows a new topic after the active council is closed (principal_approved exists)", async () => {
+    const principal = await seedPrincipal();
+    const first = await handleCommand(
+      input({ kind: "start", topic: "first topic" }, principal),
+    );
+    if (!first.ok || first.kind !== "session_started") throw new Error("first failed");
+
+    // Simulate principal close: write a principal_approved decision
+    // for the first project so it counts as closed.
+    const agent = await seedAgent(principal.id);
+    await db.insert(schema.decision).values({
+      projectId: first.projectId,
+      actorId: agent.id,
+      actorKind: "principal",
+      kind: "principal_approved",
+      whatWouldReopen: "test",
+      closureType: "normal",
+    });
+
+    const second = await handleCommand(
+      input({ kind: "start", topic: "second topic" }, principal),
+    );
+    expect(second.ok).toBe(true);
+    if (second.ok && second.kind === "session_started") {
+      expect(second.projectKey).toBe("second-topic");
+      expect(second.projectId).not.toBe(first.projectId);
+    }
   });
 });
 
@@ -279,7 +372,7 @@ describe("C4 handler — /council respond", () => {
 });
 
 describe("C4 handler — /council memo", () => {
-  it("returns memo synthesis prompt without mutating decisions", async () => {
+  it("returns memo synthesis prompt directing the agent to council.memo", async () => {
     const principal = await seedPrincipal();
     await handleCommand(
       input({ kind: "start", topic: "x" }, principal),
@@ -290,7 +383,10 @@ describe("C4 handler — /council memo", () => {
     );
     expect(r.ok).toBe(true);
     if (r.ok && r.kind === "agent_action") {
-      expect(r.nextActionPrompt).toContain("memo");
+      // C4 follow-up: prompt must point at the council.memo MCP tool,
+      // not at a generic "entries surface."
+      expect(r.nextActionPrompt).toContain("council.memo");
+      expect(r.nextActionPrompt).toContain("claims");
     }
     const decisions = await db.select().from(schema.decision);
     expect(decisions).toHaveLength(0);
