@@ -70,9 +70,8 @@ pnpm council:print-claude-commands | awk -v H="$HOME" '
   path           { print > path }
 '
 
-# Codex CLI (writes both the real /council file and a /council-test
-# spike, plus the .codex-plugin/plugin.json manifest Codex needs to
-# discover the command files)
+# Codex CLI (writes under the home-local marketplace root:
+# ~/plugins/council-commands)
 pnpm council:print-codex-commands | awk -v H="$HOME" '
   /^=== FILE: /  {
     path = substr($0, 11)
@@ -87,9 +86,10 @@ pnpm council:print-codex-commands | awk -v H="$HOME" '
 '
 
 # Codex also needs the plugin directory exposed through a local
-# marketplace and explicitly enabled in ~/.codex/config.toml.
-mkdir -p ~/.codex/.agents/plugins
-cat > ~/.codex/.agents/plugins/marketplace.json <<'JSON'
+# marketplace rooted at $HOME and explicitly enabled in
+# ~/.codex/config.toml.
+mkdir -p ~/.agents/plugins
+cat > ~/.agents/plugins/marketplace.json <<'JSON'
 {
   "name": "hui-local",
   "interface": { "displayName": "Hui local" },
@@ -103,14 +103,16 @@ cat > ~/.codex/.agents/plugins/marketplace.json <<'JSON'
   ]
 }
 JSON
-codex plugin marketplace add "$HOME/.codex" || true
+codex plugin marketplace add "$HOME" || true
 python3 - <<'PY'
 from pathlib import Path
 path = Path.home() / ".codex" / "config.toml"
 text = path.read_text() if path.exists() else ""
+text = text.replace('source = "/home/hui/.codex"', 'source = "/home/hui"')
 block = '\n[plugins."council-commands@hui-local"]\nenabled = true\n'
 if '[plugins."council-commands@hui-local"]' not in text:
-    path.write_text(text.rstrip() + block)
+    text = text.rstrip() + block
+path.write_text(text)
 PY
 ```
 

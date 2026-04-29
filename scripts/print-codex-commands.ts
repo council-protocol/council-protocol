@@ -6,15 +6,14 @@
  * command path is not yet authoritatively documented. This printer
  * emits THREE files:
  *
- *   1. ~/.codex/plugins/cache/hui-local/council-commands/.codex-plugin/plugin.json
- *      — installed plugin manifest where Codex loads enabled local
- *        marketplace plugins.
+ *   1. ~/plugins/council-commands/.codex-plugin/plugin.json
+ *      — plugin manifest under the home-local marketplace root.
  *
- *   2. ~/.codex/plugins/cache/hui-local/council-commands/commands/council-test.md
+ *   2. ~/plugins/council-commands/commands/council-test.md
  *      — a throwaway spike that proves Codex CLI loads the file
  *      and triggers its body.
  *
- *   3. ~/.codex/plugins/cache/hui-local/council-commands/commands/council.md
+ *   3. ~/plugins/council-commands/commands/council.md
  *      — the real /council command, same body as the Claude file
  *      with agent_label="codex-cli".
  *
