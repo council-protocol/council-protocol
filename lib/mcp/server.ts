@@ -1,18 +1,24 @@
 /**
- * Council MCP server (C2 + C4 follow-up).
+ * Council MCP server (C2 + C4/C5 follow-ups).
  *
  * Public namespace: `council.*`
- * Tools registered (6, exactly):
+ * Tools registered (7, exactly):
  *   council.handoff
  *   council.respond
  *   council.challenge
  *   council.revise
  *   council.memo
+ *   council.note            ← lightweight context share (no claims)
  *   council.propose_close
  *
  * `council.memo` was added in the C4 follow-up to back the
  * /council memo and /council end persistence flow (§5.4); it writes
  * kind='memo' and never mutates decisions.
+ *
+ * `council.note` was added after dogfood feedback: free chat in one
+ * agent window did not propagate to the other window, forcing the
+ * principal to repeat themselves. Notes are explicit context-share
+ * entries — body required, claims NOT required, never state-changing.
  *
  * Principal-only operations (directive, approve, overrule) are NOT
  * exposed as MCP tools per spec §7. They flow through the local HTTP
@@ -36,6 +42,7 @@ import { respond, respondInputShape } from "./tools/respond";
 import { challenge, challengeInputShape } from "./tools/challenge";
 import { revise, reviseInputShape } from "./tools/revise";
 import { memo, memoInputShape } from "./tools/memo";
+import { note, noteInputShape } from "./tools/note";
 import {
   proposeClose,
   proposeCloseInputShape,
@@ -62,6 +69,7 @@ export const PUBLIC_TOOL_NAMES = [
   "council.challenge",
   "council.revise",
   "council.memo",
+  "council.note",
   "council.propose_close",
 ] as const;
 
@@ -81,6 +89,7 @@ export async function buildCouncilMcpServer(
   registerChallenge(server, opts.db, ctx);
   registerRevise(server, opts.db, ctx);
   registerMemo(server, opts.db, ctx);
+  registerNote(server, opts.db, ctx);
   registerProposeClose(server, opts.db, ctx);
 
   return server;
@@ -242,6 +251,27 @@ function registerMemo(
     },
     withMcpErrorHandling(async (args: Record<string, unknown>) => {
       const out = await memo(db, ctx, args);
+      return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
+    }),
+  );
+}
+
+function registerNote(
+  server: McpServer,
+  db: DB,
+  ctx: CouncilAuthContext,
+): void {
+  server.registerTool(
+    "council.note",
+    {
+      title: "Record a context-share fragment all agents will see",
+      description:
+        "Append a kind='note' entry. While a council is active, the convention is 'agent reply is on-record' — call this for BOTH directions of the conversation: (a) when the principal communicates substantive content in your window, mirror it BEFORE continuing your reply with structuredJson.note_type='principal_context'; (b) when you give a substantive reply, mirror it AFTER sending with structuredJson.note_type='agent_utterance'. body required, claims NOT required (notes are intentionally lighter than respond). Recommended structuredJson fields: note_type, speaker_alias (free-form: 'principal', agent label, alias), claims?, relevance? ('context' | 'decision_relevant'). projectId optional; falls back to ~/.council/current-project. Returns { entry: EntryRow }.",
+      inputSchema: noteInputShape,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    withMcpErrorHandling(async (args: Record<string, unknown>) => {
+      const out = await note(db, ctx, args);
       return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
     }),
   );

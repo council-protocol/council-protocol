@@ -65,7 +65,7 @@ async function bootClient() {
 }
 
 describe("C2 server shape — public Council surface", () => {
-  it("exposes exactly the 6 spec-listed tools (no more, no less)", async () => {
+  it("exposes exactly the 7 spec-listed tools (no more, no less)", async () => {
     const { client, close } = await bootClient();
     try {
       const result = await client.listTools();
@@ -119,6 +119,7 @@ describe("C2 server shape — public Council surface", () => {
       "council.challenge",
       "council.revise",
       "council.memo",
+      "council.note",
       "council.propose_close",
     ]);
   });

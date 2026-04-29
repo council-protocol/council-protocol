@@ -100,6 +100,14 @@ export type HandlerResponse =
     }
   | {
       ok: true;
+      kind: "note_recorded";
+      projectKey: string;
+      entryId: string;
+      /** Short confirmation markdown the agent prints verbatim. */
+      markdown: string;
+    }
+  | {
+      ok: true;
       kind: "ended";
       projectKey: string;
       /** id of the principal_approved decision row written. */
@@ -133,6 +141,8 @@ export async function handleCommand(
       return handleRespond(input, parsed.note);
     case "memo":
       return handleMemo(input, parsed.note);
+    case "note":
+      return handleNote(input, parsed.body);
     case "alias":
       return handleAlias(input, parsed.name);
     case "end":
@@ -385,6 +395,51 @@ async function handleMemo(
     kind: "agent_action",
     projectKey: proj.key,
     nextActionPrompt: prompt,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// note — /council note "..."
+// ---------------------------------------------------------------------------
+//
+// Direct write through the bridge: the principal said "X is the key
+// constraint" in some agent window; the bridge writes a kind='note'
+// entry with actor_kind='principal' so all OTHER windows see it on
+// next handoff. No round-trip to the agent. Notes are explicitly
+// non-state-changing — claims not required.
+
+async function handleNote(
+  input: HandlerInput,
+  body: string,
+): Promise<HandlerResponse> {
+  const proj = await requireActiveProject(input);
+  if ("ok" in proj) return proj;
+
+  const ctx = await buildPrincipalWebContext(input.db, input.principal);
+  const speakerAlias = input.alias ?? "principal";
+  const { entry: row } = await submitEntry(input.db, ctx, {
+    projectId: proj.id,
+    kind: "note",
+    body,
+    structuredJson: {
+      // /council note is the principal typing context into the bridge,
+      // so the convention is principal_context. Agents calling
+      // council.note via MCP set note_type='agent_utterance' or
+      // 'principal_context' depending on which direction they're
+      // mirroring (see AGENTS.md).
+      note_type: "principal_context",
+      speaker_alias: speakerAlias,
+      context_share: true,
+      window_id: input.windowId,
+    },
+  });
+
+  return {
+    ok: true,
+    kind: "note_recorded",
+    projectKey: proj.key,
+    entryId: row.id,
+    markdown: `Noted: ${body}`,
   };
 }
 

@@ -28,6 +28,7 @@ export type ParsedCommand =
   | { kind: "directive"; body: string }
   | { kind: "respond"; note?: string }
   | { kind: "memo"; note?: string }
+  | { kind: "note"; body: string }
   | { kind: "alias"; name: string }
   | { kind: "end"; note?: string }
   | { kind: "error"; message: string; hint?: string };
@@ -110,6 +111,8 @@ export function parseCommand(input: string): ParsedCommand {
       return parseOptionalNote("respond", tail);
     case "memo":
       return parseOptionalNote("memo", tail);
+    case "note":
+      return parseNote(tail);
     case "alias":
       return parseAlias(tail);
     case "end":
@@ -118,9 +121,41 @@ export function parseCommand(input: string): ParsedCommand {
       return {
         kind: "error",
         message: `unknown subcommand: '${verb}'`,
-        hint: `Known: respond | memo | end | alias <name> | directive "..."`,
+        hint: `Known: respond | memo | note "..." | end | alias <name> | directive "..."`,
       };
   }
+}
+
+function parseNote(tail: string): ParsedCommand {
+  if (!tail) {
+    return {
+      kind: "error",
+      message: "note requires a body",
+      hint: `Try: ${NS} note "X is the key constraint"`,
+    };
+  }
+  if (tail.startsWith('"') || tail.startsWith("“")) {
+    const quoted = readQuoted(tail);
+    if (quoted === null) {
+      return {
+        kind: "error",
+        message: "note body must be in matching quotes",
+      };
+    }
+    if (quoted.rest.trim().length > 0) {
+      return { kind: "error", message: "extra arguments after note body" };
+    }
+    if (!quoted.value.trim()) {
+      return { kind: "error", message: "note body cannot be empty" };
+    }
+    return { kind: "note", body: quoted.value };
+  }
+  // Allow unquoted single-line note bodies. Collapse whitespace.
+  const collapsed = tail.replace(/\s+/g, " ").trim();
+  if (!collapsed) {
+    return { kind: "error", message: "note body cannot be empty" };
+  }
+  return { kind: "note", body: collapsed };
 }
 
 // ---------------------------------------------------------------------------

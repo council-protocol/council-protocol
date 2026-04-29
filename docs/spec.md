@@ -279,6 +279,44 @@ If the latest principal directive is addressed to another alias, the
 current agent must not act as if it was addressed. It should simply
 report that the directive is for `<alias>` and stand by.
 
+## 5.55 `/council note "..."` and `council.note`
+
+Lightweight context-share for cross-window awareness. Council is a
+ledger, not a chat transcript — but during an active meeting the
+principal still needs the OTHER window to see what happened in this
+window without repeating themselves.
+
+Behavior:
+
+- `/council note "X is the key constraint"` (principal types this in
+  any agent window) writes a `kind='note'` entry directly with
+  `actor_kind='principal'` and `note_type='principal_context'`
+- agents call `council.note` via MCP for two cases:
+  - mirroring the principal's substantive input
+    (`note_type='principal_context'`) BEFORE replying
+  - mirroring their own substantive reply
+    (`note_type='agent_utterance'`) AFTER replying
+- body is required; claims are NOT — notes are intentionally lighter
+  than respond
+- handoff renders the latest 5 notes in a "Recent context" section,
+  separate from the must-read selection so context-shares don't get
+  lost
+- post-closure handoff omits notes entirely (compaction §9.1)
+- notes never create or mutate a decision row
+
+Convention for `structuredJson`:
+
+```text
+note_type: "principal_context" | "agent_utterance"
+speaker_alias: <alias / 'principal' / agent label>
+claims?: string[]
+relevance?: "context" | "decision_relevant"
+```
+
+The "agent reply is on-record" default is enforced at the prompt
+layer (AGENTS.md + slash-command body), not the substrate. Trivial
+turns ("ok", "continue") and tool-call mechanics are NOT mirrored.
+
 ## 5.6 `/council end`
 
 Records principal_approved closure directly. The chair said "end" from
@@ -374,6 +412,7 @@ council.respond
 council.challenge
 council.revise
 council.memo
+council.note
 council.propose_close
 ```
 
@@ -381,6 +420,13 @@ council.propose_close
 (canonical memo entry; `kind=memo`). It is not closure — it cannot
 create or mutate a decision row, and `principal_approved` remains
 reachable only through the close page (C5).
+
+`council.note` is the agent's context-share path (§5.55). It writes
+`kind=note`, requires only a body, and never mutates decisions.
+Agents are expected (per `AGENTS.md` + slash-command body) to mirror
+both principal substantive turns and their own substantive replies
+through this tool while a council is active, so cross-window
+awareness doesn't depend on the principal repeating themselves.
 
 Principal-only operations are not exposed as MCP tools. Council
 creation, directives, approval, and overrule flow through the local
@@ -411,6 +457,7 @@ review/challenge
 revision/amendment
 memo
 import
+note          (cross-window context share; not state-changing)
 ```
 
 Decision kinds:

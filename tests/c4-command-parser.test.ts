@@ -130,6 +130,35 @@ describe("C4 parser — respond / memo / end (optional notes)", () => {
   });
 });
 
+describe("C4 parser — note", () => {
+  it("/council note \"...\" → note (quoted body)", () => {
+    expect(parseCommand('/council note "X is the key constraint"')).toEqual({
+      kind: "note",
+      body: "X is the key constraint",
+    });
+  });
+
+  it("/council note ... → note (unquoted body, single line)", () => {
+    expect(parseCommand("/council note X is the key constraint")).toEqual({
+      kind: "note",
+      body: "X is the key constraint",
+    });
+  });
+
+  it("/council note (empty body) is rejected", () => {
+    const r = parseCommand("/council note");
+    expect(r.kind).toBe("error");
+    if (r.kind === "error") {
+      expect(r.message).toMatch(/note requires a body/);
+    }
+  });
+
+  it("/council note '\"' (empty quoted) is rejected", () => {
+    const r = parseCommand('/council note ""');
+    expect(r.kind).toBe("error");
+  });
+});
+
 describe("C4 parser — alias", () => {
   it("/council alias <name> → alias", () => {
     expect(parseCommand("/council alias claude-1")).toEqual({

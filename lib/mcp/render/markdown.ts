@@ -52,6 +52,11 @@ export type MarkdownPack = {
   /** Entries selected as must-read for this view. Empty when
    *  stateSource is 'principal_approved' (compacted). */
   mustReadEntries: EntryRow[];
+  /** Recent kind='note' entries (cross-window context shares).
+   *  Surfaced in a dedicated section so principal/agent observations
+   *  added via council.note + /council note land where the next
+   *  window will actually see them. Empty post-closure. */
+  recentNotes: EntryRow[];
   /** Total entries in the council; used for "<N> archived" footer. */
   totalEntries: number;
   /** The active proposal (agent_provisional) or final ruling
@@ -137,6 +142,35 @@ export function renderHandoffMarkdown(p: MarkdownPack): string {
       : "everyone";
     lines.push(`- type: \`${dirType}\` · addressed to: \`${dirTarget}\``);
     lines.push(`  > ${p.latestDirective.body}`);
+    lines.push("");
+  }
+
+  if (p.recentNotes.length > 0) {
+    lines.push("## Recent context");
+    lines.push("");
+    lines.push(
+      "_Cross-window notes added via `council.note` or `/council note`. " +
+        "Read these as in-meeting context — context_share, not agent positions._",
+    );
+    lines.push("");
+    for (const e of p.recentNotes) {
+      const sj = e.structuredJson as Record<string, unknown> | null;
+      const speaker =
+        typeof sj?.["speaker_alias"] === "string" && sj["speaker_alias"]
+          ? (sj["speaker_alias"] as string)
+          : typeof sj?.["speaker"] === "string" && sj["speaker"]
+            ? (sj["speaker"] as string)
+            : "?";
+      const noteType =
+        typeof sj?.["note_type"] === "string" ? sj["note_type"] : null;
+      const tag =
+        noteType === "principal_context"
+          ? "[principal]"
+          : noteType === "agent_utterance"
+            ? "[agent]"
+            : "";
+      lines.push(`- ${tag ? tag + " " : ""}(${speaker}) ${e.body}`);
+    }
     lines.push("");
   }
 

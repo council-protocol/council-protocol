@@ -396,6 +396,57 @@ describe("C4 handler — /council memo", () => {
 });
 
 // ---------------------------------------------------------------------------
+// note
+// ---------------------------------------------------------------------------
+
+describe("C4 handler — /council note \"...\"", () => {
+  it("writes a kind=note entry directly with actorKind=principal", async () => {
+    const principal = await seedPrincipal();
+    const start = await handleCommand(
+      input({ kind: "start", topic: "note test" }, principal),
+    );
+    if (!start.ok || start.kind !== "session_started") {
+      throw new Error("start failed");
+    }
+
+    const r = await handleCommand(
+      input(
+        { kind: "note", body: "X is the key constraint" },
+        principal,
+        { alias: "elsa" },
+      ),
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok && r.kind === "note_recorded") {
+      expect(r.markdown).toContain("X is the key constraint");
+      expect(r.entryId).toMatch(/^[0-9a-f-]{36}$/i);
+    }
+
+    const entries = await db
+      .select()
+      .from(schema.entry)
+      .where(eq(schema.entry.projectId, start.projectId));
+    const notes = entries.filter((e) => e.kind === "note");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.actorKind).toBe("principal");
+    expect(notes[0]!.body).toBe("X is the key constraint");
+    const sj = notes[0]!.structuredJson as Record<string, unknown>;
+    expect(sj["note_type"]).toBe("principal_context");
+    expect(sj["context_share"]).toBe(true);
+    expect(sj["speaker_alias"]).toBe("elsa");
+  });
+
+  it("refuses /council note when no active council", async () => {
+    const principal = await seedPrincipal();
+    const r = await handleCommand(
+      input({ kind: "note", body: "anything" }, principal),
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/no active council/);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // alias
 // ---------------------------------------------------------------------------
 

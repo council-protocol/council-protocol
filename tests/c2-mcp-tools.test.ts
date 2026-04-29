@@ -924,6 +924,140 @@ describe("council.memo", () => {
 });
 
 // ---------------------------------------------------------------------------
+// council.note
+// ---------------------------------------------------------------------------
+
+describe("council.note", () => {
+  it("writes a note entry without requiring claims", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.note",
+        arguments: {
+          projectId: s.projectId,
+          body: "principal raised: X is the key constraint.",
+          structuredJson: {
+            context_share: true,
+            speaker: "principal",
+          },
+        },
+      });
+      expect(result.isError).toBeFalsy();
+      const sc = structuredOf(result);
+      const entry = sc.entry as {
+        kind: string;
+        body: string;
+        structuredJson: Record<string, unknown>;
+      };
+      expect(entry.kind).toBe("note");
+      expect(entry.body).toContain("X is the key constraint");
+      expect(entry.structuredJson["context_share"]).toBe(true);
+      expect(entry.structuredJson["speaker"]).toBe("principal");
+      // Notes are NOT state-changing — claims must NOT be required.
+      // Confirm by reading back: structuredJson has no auto-injected
+      // claims field.
+      expect(entry.structuredJson).not.toHaveProperty("claims");
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects empty body", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.note",
+        arguments: { projectId: s.projectId, body: "  " },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+    } finally {
+      await close();
+    }
+  });
+
+  it("never writes a decision row (notes are not closure)", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const before = await db
+        .select()
+        .from(schema.decision)
+        .where(eq(schema.decision.projectId, s.projectId));
+      expect(before).toHaveLength(0);
+
+      await client.callTool({
+        name: "council.note",
+        arguments: {
+          projectId: s.projectId,
+          body: "ledger should never grow a decision from a note",
+        },
+      });
+
+      const after = await db
+        .select()
+        .from(schema.decision)
+        .where(eq(schema.decision.projectId, s.projectId));
+      expect(after).toHaveLength(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it("notes appear in handoff's recentNotes (newest first)", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      await client.callTool({
+        name: "council.note",
+        arguments: {
+          projectId: s.projectId,
+          body: "first note",
+          structuredJson: {
+            note_type: "principal_context",
+            speaker_alias: "principal",
+          },
+        },
+      });
+      await client.callTool({
+        name: "council.note",
+        arguments: {
+          projectId: s.projectId,
+          body: "second note",
+          structuredJson: {
+            note_type: "agent_utterance",
+            speaker_alias: "claude-code",
+          },
+        },
+      });
+
+      const handoff = await client.callTool({
+        name: "council.handoff",
+        arguments: { projectId: s.projectId },
+      });
+      const sc = structuredOf(handoff);
+      const recentNotes = sc.recentNotes as Array<{ body: string }>;
+      expect(recentNotes).toHaveLength(2);
+      expect(recentNotes[0]!.body).toBe("second note");
+      expect(recentNotes[1]!.body).toBe("first note");
+
+      // Markdown surfaces the dedicated section.
+      const md = (
+        handoff as { content: Array<{ type: string; text: string }> }
+      ).content.find((c) => c.type === "text")?.text ?? "";
+      expect(md).toContain("## Recent context");
+      expect(md).toContain("[principal] (principal) first note");
+      expect(md).toContain("[agent] (claude-code) second note");
+    } finally {
+      await close();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // council.propose_close
 // ---------------------------------------------------------------------------
 

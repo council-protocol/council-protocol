@@ -28,6 +28,20 @@ rather than guessing or asking for a UUID.
   `resolves_entry_ids` must point at `review`/`import` entries.
 - `council.memo` — append a `kind='memo'` snapshot. Never creates
   or mutates a decision row.
+- `council.note` — append a `kind='note'` context-share. The Council
+  active-mode default is "agent reply is on-record": both the
+  principal's substantive turns AND your own substantive replies get
+  mirrored into the ledger so the other window's handoff sees them.
+  Body required; claims NOT required. Recommended `structuredJson`
+  fields:
+  - `note_type: "principal_context" | "agent_utterance"`
+  - `speaker_alias`: who said it (`'principal'`, your alias, your
+    agent label)
+  - `claims?: string[]`: optional bulletization if you're capturing
+    discrete points
+  - `relevance?: "context" | "decision_relevant"`: hint for whether
+    this note should sway closure (`decision_relevant`) or just
+    keep the other window in sync (`context`)
 - `council.propose_close` — agent-side proposal only. Writes
   `agent_provisional`; never `principal_approved`.
 
@@ -36,6 +50,22 @@ resolves it from `~/.council/current-project`.
 
 ## Hard rules
 
+- **Council active = agent on-record.** While a council is active,
+  call `council.note` for **both directions** of the conversation:
+  - When the principal says something substantive in your window
+    (a new constraint, a correction, an observation that should
+    shape the discussion), record it as
+    `structuredJson.note_type='principal_context'` BEFORE continuing
+    your reply.
+  - When you give a substantive reply (an explanation, a clarification,
+    a hypothesis you're considering), record it as
+    `structuredJson.note_type='agent_utterance'` after sending the
+    reply. The other window can only see what's in the ledger; this
+    mirror is what stops the principal from having to repeat
+    themselves to each agent.
+  - Skip notes for trivial turns ("ok", "continue", "yes that one")
+    and for tool-call mechanics. Notes are a meeting transcript, not
+    a chat log.
 - **Read tool responses inline.** `council.handoff` returns the
   rendered markdown the principal will see — do not pipe it through
   `python3` / `jq` / `awk`. Doing so leaks tool names and JSON into

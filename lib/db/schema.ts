@@ -50,6 +50,12 @@ export const entryKindEnum = pgEnum("entry_kind", [
   "revision",
   "memo",
   "import",
+  // 'note' is a context-share entry: principal or agent recording a
+  // substantive observation/clarification so the OTHER windows see it
+  // on next handoff. Not state-changing — claims not required, never
+  // a draft, challenge, memo, or closure. The minimal "the meeting
+  // heard this" record. Spec §5.x + §11 (revised).
+  "note",
 ]);
 
 export const decisionKindEnum = pgEnum("decision_kind", [

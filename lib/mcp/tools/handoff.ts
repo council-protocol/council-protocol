@@ -106,6 +106,10 @@ export type HandoffPack = {
   whatWouldReopen: string | null;
 
   mustReadEntries: HandoffEntry[];
+  /** Recent context-share notes (kind='note'), newest first.
+   *  Surfaced prominently in the markdown so cross-window context
+   *  doesn't get buried in must-read selection. Empty post-closure. */
+  recentNotes: HandoffEntry[];
   entries: HandoffEntry[];
   decisions: HandoffDecision[];
   latestDecision: HandoffDecision | null;
@@ -183,6 +187,16 @@ export async function packHandoff(
     stateSource,
   );
 
+  // Recent context notes — empty post-closure (compaction §9.1);
+  // otherwise the newest 5 kind='note' entries. These are surfaced
+  // in their own markdown section so cross-window context-shares
+  // (council.note + /council note) don't get lost in must-read
+  // heuristics.
+  const recentNotes: HandoffEntry[] =
+    stateSource === "principal_approved"
+      ? []
+      : entries.filter((e) => e.kind === "note").slice(0, 5);
+
   // Active decision = principal_approved when present, else latest
   // agent_provisional. Used by render's "Pending closure proposal"
   // or "Final ruling" section.
@@ -204,6 +218,7 @@ export async function packHandoff(
     whatWouldReopen: projectionSource?.whatWouldReopen ?? null,
     latestDirective: latestDirective ?? null,
     mustReadEntries,
+    recentNotes,
     totalEntries: entries.length,
     activeDecision,
     ids,
@@ -226,6 +241,7 @@ export async function packHandoff(
     currentCut: renderInput.currentCut,
     whatWouldReopen: renderInput.whatWouldReopen,
     mustReadEntries,
+    recentNotes,
     entries,
     decisions,
     latestDecision,

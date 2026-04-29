@@ -31,7 +31,8 @@ export type EntryKind =
   | "review"
   | "revision"
   | "memo"
-  | "import";
+  | "import"
+  | "note";
 
 export type SubmitEntryArgs = {
   projectId: string;

@@ -36,6 +36,13 @@ type HandlerResponse =
   | { ok: true; kind: "alias_set"; windowId: string; alias: string }
   | {
       ok: true;
+      kind: "note_recorded";
+      projectKey: string;
+      entryId: string;
+      markdown: string;
+    }
+  | {
+      ok: true;
       kind: "ended";
       projectKey: string;
       decisionId: string;
@@ -292,6 +299,9 @@ function printResponse(response: HandlerResponse, baseUrl: string): void {
         printNextAction(response.nextActionPrompt);
         return;
       case "ended":
+        console.log(response.markdown);
+        return;
+      case "note_recorded":
         console.log(response.markdown);
         return;
     }

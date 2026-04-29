@@ -75,6 +75,20 @@ The helper prints clean markdown or a next-action block:
   above and for principal-instructed file edits — not for
   parsing your own tool output. (Disqualifying-feel rule per spec
   §12: "user looks at MCP tool names in the response".)
+- Council active = on-record. When a council is active, call
+  \`council.note\` to mirror BOTH directions of the conversation
+  into the ledger:
+    - principal's substantive turns →
+      \`structuredJson.note_type='principal_context'\`,
+      called BEFORE continuing your reply
+    - your own substantive replies →
+      \`structuredJson.note_type='agent_utterance'\`,
+      called AFTER sending the reply
+  Include \`speaker_alias\` (alias / 'principal' / agent label) and
+  optionally \`relevance: 'context' | 'decision_relevant'\`. Skip
+  notes for trivial turns ("ok", "continue", "yes that one") and
+  for tool-call mechanics — notes are a meeting transcript, not a
+  chat log.
 `;
 
 export function commandBody(): string {
