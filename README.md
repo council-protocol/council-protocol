@@ -48,6 +48,23 @@ During an active council, agents mirror substantive discussion into
 `council.note` before replying, so another window can see what happened
 without the principal repeating it.
 
+## Known Limits In Alpha
+
+- **On-record mirroring is agent discipline, not a hard protocol
+  guarantee.** Council provides `council.note` and prompts agents to
+  mirror substantive turns before replying. If an agent forgets, the
+  other window will not see that turn until someone records it.
+- **The memo file has no browser or CLI index yet.** Closure writes a
+  local memo under `~/.council/sessions/<project-key>/memo.md`, but the
+  alpha does not provide a memo browser.
+- **Only one active council is tracked per machine.** The current MVP
+  uses `~/.council/current-project` as a single pointer.
+- **Overrule is available through the optional close page, not a
+  first-screen slash command.** The happy path is `/council end`.
+- **Claude and Codex are intentionally asymmetric.** Claude Code gets a
+  `/council` slash command; Codex CLI uses MCP tools plus natural
+  language because Codex does not route project-defined slash commands.
+
 ## Requirements
 
 - Node.js 20+

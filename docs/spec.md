@@ -75,6 +75,20 @@ Council does not wake another agent window.
 The principal switches windows and types the next short command.
 ```
 
+Alpha limits:
+
+- Agent on-record mirroring is prompt discipline, not substrate
+  enforcement. `council.note` exists, and prompts instruct agents to
+  use it before replying, but a missed mirror is a silent omission.
+- The memo file at `~/.council/sessions/<project-key>/memo.md` has no
+  index or browser in MVP.
+- Only one active council is tracked per machine via
+  `~/.council/current-project`.
+- Overrule is intentionally off the first-screen command path; it is
+  available through the optional close page.
+- Codex has no project-defined `/council` slash command. It participates
+  through MCP tools plus natural-language instruction.
+
 # 3. Canonical Demo
 
 ```text
