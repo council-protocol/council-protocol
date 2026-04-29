@@ -79,9 +79,12 @@ Alpha limits:
 
 - Agent on-record mirroring is prompt discipline, not substrate
   enforcement. `council.note` exists, and prompts instruct agents to
-  use it before replying, but a missed mirror is a silent omission.
+  use it before replying. A missed mirror is not auto-repaired by the
+  substrate, but active handoff renders an `On-record mirror` heartbeat
+  with the note count and latest note source so the degradation is
+  visible.
 - The memo file at `~/.council/sessions/<project-key>/memo.md` has no
-  index or browser in MVP.
+  index or browser in MVP. `/council end` prints the saved memo path.
 - Only one active council is tracked per machine via
   `~/.council/current-project`.
 - Overrule is intentionally off the first-screen command path; it is
@@ -316,9 +319,11 @@ Behavior:
   - then the agent sends the reply itself
 - body is required; claims are NOT — notes are intentionally lighter
   than respond
-- handoff renders the latest 5 notes in a "Recent context" section,
-  separate from the must-read selection so context-shares don't get
-  lost
+- active handoff always renders an "On-record mirror" heartbeat:
+  note count + latest note source
+- active handoff renders all `note` entries in a "Recent context"
+  section, separate from the must-read selection so context-shares
+  don't get lost
 - post-closure handoff omits notes entirely (compaction §9.1)
 - notes never create or mutate a decision row
 
@@ -546,6 +551,7 @@ It must include:
 - current cut
 - what would reopen
 - must-read entries
+- recent notes used by the mirror heartbeat
 - next suggested action
 
 It must not be:
@@ -579,6 +585,7 @@ type HandoffPack = {
   currentCut: string | null;
   whatWouldReopen: string | null;
   mustReadEntries: unknown[];
+  recentNotes: unknown[];
   entries: unknown[];
   decisions: unknown[];
 };
@@ -594,11 +601,14 @@ Render behavior by `stateSource`:
 ```text
 none
   Render current directives and full entries available so far.
+  Render the On-record mirror heartbeat, including note count and
+  latest note source.
   The council is still forming; do not compact away discussion context.
 
 agent_provisional
   Render the proposed closure first, then the full council entries/memo
   context needed for principal review or agent revision.
+  Render the On-record mirror heartbeat and all recent context notes.
   The council is still open or awaiting principal ruling.
 
 principal_approved
@@ -687,7 +697,9 @@ Minimum automated tests:
     is `null` otherwise.
 14. Post-closure handoff render does not expand entries by default; it
     renders the compact survived-state projection.
-15. Close page approval succeeds even if memo-file write fails; when
+15. Active handoff renders an `On-record mirror` heartbeat with note
+    count and latest note source.
+16. Close page approval succeeds even if memo-file write fails; when
     write succeeds, `~/.council/sessions/<projectKey>/memo.md` exists.
 
 # 12. Dogfood Gate

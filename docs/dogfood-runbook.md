@@ -127,7 +127,11 @@ Codex should read the same Council state, then write either
 Continue alternating windows as needed. During the meeting, substantive
 principal-agent discussion should be mirrored with `council.note`
 before the agent replies, so the other window sees it on the next
-handoff.
+handoff. When you run `/council`, check the `On-record mirror` block:
+`Context notes` should increase as substantive turns are mirrored, and
+`Last note` should identify the last principal or agent source. If the
+count does not move after a substantive exchange, treat that as a
+dogfood failure unless you manually record the missing context.
 
 Close from any agent window:
 
@@ -137,7 +141,8 @@ Close from any agent window:
 
 `/council end` is the normal closure path. The optional `/close/:id`
 page still exists for manual field editing or overrule, but it is not
-required for the happy path.
+required for the happy path. The close confirmation should print the
+saved memo path under `~/.council/sessions/<project-key>/memo.md`.
 
 ## 5. Fresh-Agent Check
 
@@ -164,7 +169,10 @@ Stop and fix the product if any of these happen:
 - The principal has to type or inspect a UUID.
 - The principal has to inspect JSON or raw MCP output.
 - The other agent cannot see substantive context from the first window.
+- The `On-record mirror` count does not move after substantive
+  principal-agent discussion.
 - `/council end` does not close the council.
+- `/council end` does not show where the final memo was saved.
 - The principal feels like they are maintaining the ledger manually.
 
 ## 7. Automated Smoke
