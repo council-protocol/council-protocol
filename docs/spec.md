@@ -1,0 +1,490 @@
+---
+title: "Council MVP Spec"
+status: "accepted for MVP implementation"
+---
+
+# 0. One Sentence
+
+Council lets a principal convene AI agents, preserve dissent, and close
+decisions.
+
+Core line:
+
+> Meeting notes record what happened. Council records what survived.
+
+README headline:
+
+```text
+Council
+
+Redline for AI agent meetings.
+
+Claude proposes. Codex challenges. Claude revises. You close.
+```
+
+# 1. Product Boundary
+
+Council is a principal-chaired meeting ledger for AI agents.
+
+It is not:
+
+- an AI group chat
+- meeting minutes
+- a model debate app
+- consensus voting
+- an agent swarm runtime
+- autonomous agent governance
+
+Council's model:
+
+```text
+Agents can propose, object, revise, and propose closure.
+The principal can direct, approve, or overrule.
+Agent consensus is never principal closure.
+```
+
+# 2. Single-Machine MVP
+
+In scope:
+
+- one principal
+- one local machine
+- Claude Code and Codex CLI connected to one Council MCP server
+- local database
+- slash commands inside agent windows
+- local HTTP command bridge
+- local close page for principal review
+- handoff markdown for current state
+
+Out of scope:
+
+- remote rooms and join codes
+- team auth
+- multi-principal workspaces
+- public decision cache
+- automatic cross-window dispatch
+- transcript capture
+- reasoning graph
+- chat UI
+- dashboard
+
+UX reality:
+
+```text
+Council does not wake another agent window.
+The principal switches windows and types the next short command.
+```
+
+# 3. Canonical Demo
+
+```text
+1. Hui opens Claude Code.
+2. Hui types: /council "JTL fairness opening sentence"
+3. Claude starts the council, calls handoff, submits options, and says:
+   Now in Codex: /council respond
+4. Hui switches to Codex CLI and types: /council respond
+5. Codex reads the handoff, challenges Claude's preferred option, and records dissent.
+6. Hui switches back to Claude and types: /council respond
+7. Claude revises, declares which challenges it resolved, and proposes a surviving cut.
+8. Hui types: /council end
+9. The current agent synthesizes recorded entries and proposes closure.
+10. /council end gives Hui the local close page.
+11. Hui reviews the handoff, edits if needed, and approves or overrules.
+12. A fresh agent later types /council and sees what survived.
+```
+
+The demo fails if Hui sees UUIDs, JSON, raw tool calls, fixture
+scripts, or database commands.
+
+# 4. Human Commands
+
+Canonical public commands are namespaced:
+
+```text
+/council <verb>
+```
+
+No top-level `/show`, `/approve`, `/overrule`, `/directive`, `/memo`,
+or `/respond` in the public product.
+
+First-screen commands:
+
+```text
+/council                         show current status / handoff
+/council "..."                   start a council
+/council directive "..."         principal steering instruction
+/council respond                 current agent contributes
+/council end                     current agent synthesizes, proposes closure, and sends principal to close page
+```
+
+Below the fold:
+
+```text
+/council memo                    current agent summarizes progress and persists it
+/council alias <name>            local window display name
+```
+
+Do not expose separate public commands for:
+
+```text
+approve
+overrule
+status
+close
+join
+diverge
+converge
+address
+summarize
+```
+
+Mapping:
+
+```text
+start           -> /council "topic"
+directive       -> /council directive "..."
+status/show     -> /council
+approve         -> /council end, then choose normal approval on the close page
+overrule        -> /council end, then choose overrule on the close page
+close           -> implied by /council end
+memo            -> /council memo
+alias           -> local window display name; does not write the ledger
+join            -> v2 remote rooms, not MVP
+diverge/etc.    -> natural-language directive content
+```
+
+# 5. Command Semantics
+
+## 5.1 `/council "..."`
+
+Starts a local Council session.
+
+If a council is already active, refuse ambiguity:
+
+```text
+An active council exists: <key>.
+Run /council end to finalize it before starting a new one.
+To switch context manually, edit ~/.council/current-project.
+```
+
+Behavior:
+
+- infer/create a readable project key
+- create project with moderated council pattern
+- write principal directive asking agents to think independently first
+- update local current-project pointer
+- return next action for the current agent
+
+## 5.2 `/council respond`
+
+Current agent contributes to the active council.
+
+`respond` is not free chat. It must produce at least one structured
+state change:
+
+- claim
+- objection/challenge
+- amendment/revision
+- proposed closure
+
+If no structured ledger entry is produced, the command fails.
+
+## 5.3 `/council directive "..."`
+
+Writes a principal directive into the active council.
+
+Directive effects:
+
+- record the principal's instruction
+- update next-action guidance
+- do not create agent claims by itself
+- do not close the council
+
+## 5.4 `/council memo`
+
+Asks the current agent to summarize the council so far and persist the
+summary as a memo entry.
+
+It must not be timeline minutes. It should summarize:
+
+- current topic
+- surviving points
+- rejected branches
+- unresolved objections
+- do-not-relitigate candidates
+- current cut, if any
+- what would reopen, if already known
+- suggested next step
+
+Memo entries are advisory. They cannot create or mutate
+principal_approved state.
+
+## 5.5 `/council alias <name>`
+
+Gives the current terminal window/pane a local display name.
+
+Behavior:
+
+- resolve the current local window id
+- write the mapping to `~/.council/aliases.json`
+- do not write a project entry
+- do not change permissions
+- do not change canonical agent identity
+- persist window id on entries as `structuredJson.window_id`
+- do not create per-window `agent_identity` rows
+
+Window id resolution:
+
+```text
+1. COUNCIL_WINDOW_ID, if set
+2. WT_SESSION, when running under Windows Terminal
+3. tty/session fallback where available
+4. otherwise refuse and tell the user to set COUNCIL_WINDOW_ID
+```
+
+Display joins:
+
+```text
+entry.structuredJson.window_id -> ~/.council/aliases.json -> display alias
+```
+
+## 5.6 `/council end`
+
+Ends debate, asks the current agent to synthesize recorded entries,
+and produces an agent_provisional closure proposal.
+
+It does not write principal approval.
+
+If no meaningful entries exist, refuse with:
+
+```text
+No council state to close yet.
+Ask the current agent to contribute first:
+/council respond
+```
+
+## 5.7 `/council`
+
+Renders handoff markdown in the current agent window.
+
+If no council is active:
+
+```text
+No active council. Type /council "<topic>" to start.
+```
+
+It must answer:
+
+- what survived
+- what was rejected
+- what remains unresolved
+- what not to relitigate
+- what would reopen
+- whether the council is awaiting principal ruling
+
+# 6. Council State Machine
+
+```text
+active
+  agents may respond, challenge, revise, and memo
+  principal may issue directives
+
+awaiting_principal_ruling
+  produced by /council end
+  current agent has proposed closure
+  agents may not convert proposal to approval
+  principal can approve or overrule on close page
+
+closed
+  principal_approved decision exists
+  handoff uses principal_approved as state source
+  agents may read handoff; reopening requires a new principal action
+```
+
+Load-bearing transitions:
+
+```text
+/council "topic"  -> active
+/council end      -> awaiting_principal_ruling
+close page submit -> closed
+```
+
+# 7. MCP Tool Surface
+
+Public namespace:
+
+```text
+council.*
+```
+
+Only public MCP tools in MVP:
+
+```text
+council.handoff
+council.respond
+council.challenge
+council.revise
+council.propose_close
+```
+
+Principal-only operations are not exposed as MCP tools. Council
+creation, directives, approval, and overrule flow through the local
+HTTP command bridge (`/api/command`) and the close page.
+
+There is no public MCP `council.start` in MVP.
+
+No public `ku.*` aliases in the clean open-source MVP.
+
+# 8. Data Model
+
+Core tables:
+
+```text
+project
+entry
+decision
+```
+
+Identity tables may exist outside this core for users and agents.
+
+Entry kinds:
+
+```text
+directive
+draft/response
+review/challenge
+revision/amendment
+memo
+import
+```
+
+Decision kinds:
+
+```text
+agent_provisional
+principal_approved
+```
+
+Closure fields:
+
+```text
+endorsed points
+rejected points
+unresolved points
+do-not-relitigate
+current cut
+what would reopen
+rationale
+closure type: normal | overrule
+```
+
+Load-bearing constraints:
+
+- state-changing entries require non-empty claims or equivalent payload
+- challenges target specific entries or claims
+- revisions declare what they resolve
+- principal_approved requires principal actor
+- overrule is visible in the audit trail
+- do-not-relitigate and what-would-reopen carry forward in handoff
+
+Internal IDs may be UUIDs. Rendered labels in user and agent-facing
+markdown must be human-readable:
+
+```text
+C1, C2   claims
+O1, O2   objections/challenges
+R1, R2   revisions/amendments
+D1       decisions
+```
+
+The canonical user path must never expose UUIDs.
+
+# 9. Handoff
+
+Handoff is a state projection, not a transcript summary.
+
+It must include:
+
+- current project/session identity
+- current status
+- state source: agent_provisional or principal_approved
+- endorsed points
+- rejected points
+- unresolved points
+- open challenges
+- do-not-relitigate
+- current cut
+- what would reopen
+- must-read entries
+- next suggested action
+
+It must not be:
+
+```text
+the most recent N entries summarized
+```
+
+# 10. Local Web Surface
+
+The only required visual web page in MVP:
+
+```text
+/close/:id
+```
+
+Required behavior:
+
+- cross-principal guard
+- principal-only local session token or equivalent local guard
+- show current handoff markdown above form
+- prefill from latest agent_provisional decision
+- allow principal edits
+- support normal closure and overrule closure
+- require what-would-reopen
+- call the same principal-closure validation path
+
+Agents cannot approve through MCP and cannot call close-page approval
+endpoints as delegates.
+
+# 11. Conformance Tests
+
+Minimum automated tests:
+
+1. Delegate cannot write principal_approved closure.
+2. Agent consensus cannot become principal closure.
+3. `/council end` creates/proposes closure but does not approve.
+4. `/council end` opens or links the close page, no blind commit.
+5. Close page can record normal closure and visible overrule closure.
+6. Handoff includes do-not-relitigate and what-would-reopen after closure.
+7. Fresh agent resume can answer the five state questions.
+8. Claude and Codex actor labels are distinct.
+9. `buildCouncilMcpServer` registers no public tool starting with `ku.`.
+10. `/council respond` with no structured state change is rejected.
+11. `/council memo` cannot create or mutate principal_approved closure.
+12. `/council alias <name>` writes only local alias configuration and
+    does not create a project entry or decision.
+
+# 12. Dogfood Gate
+
+Canonical dogfood task:
+
+```text
+JTL fairness opening sentence council
+```
+
+Pass criteria:
+
+- Hui starts the council from an agent window.
+- Claude and Codex both contribute through short commands.
+- No UUIDs, JSON, or raw MCP calls appear in the user path.
+- Principal can close normally or overrule in under 30 seconds.
+- Hui does not feel like he is maintaining the ledger manually.
+- Fresh agent reads handoff and correctly explains:
+  - what survived
+  - what was rejected
+  - what remains unresolved
+  - what not to relitigate
+  - what would reopen
+
+If this fails, stop adding protocol.
+
