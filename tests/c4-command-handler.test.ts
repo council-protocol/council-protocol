@@ -316,6 +316,8 @@ describe("C4 handler — /council directive \"...\"", () => {
     expect(r.ok).toBe(true);
     if (r.ok && r.kind === "directive_written") {
       expect(r.nextActionPrompt).toContain("converge on B");
+      expect(r.nextActionPrompt).toContain("Scope: all participants.");
+      expect(r.nextActionPrompt).not.toContain("the addressed agent");
     }
 
     // Verify the directive entry exists with actorKind=principal.

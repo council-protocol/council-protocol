@@ -147,16 +147,15 @@ export function promptForStart(input: NextActionInput): string {
 export function promptForDirectiveAck(
   input: NextActionInput & { directiveBody: string },
 ): string {
-  const target = input.expectedNextAgent
-    ? input.expectedNextAgent
-    : "the addressed agent";
+  const scope = input.expectedNextAgent
+    ? `Addressed to: ${input.expectedNextAgent}.`
+    : "Scope: all participants.";
   return [
     `Principal directive recorded in council \`${input.projectKey}\`:`,
     "",
     `> ${input.directiveBody}`,
     "",
-    `Addressed to: ${target}.`,
-    "If you are not the addressed agent, stand by.",
+    scope,
   ].join("\n");
 }
 
