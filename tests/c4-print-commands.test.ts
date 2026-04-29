@@ -16,6 +16,7 @@ import { describe, it, expect } from "vitest";
 import {
   claudeCommandFile,
   codexCommandFile,
+  codexPluginManifestFile,
   codexSpikeFile,
 } from "../scripts/command-templates";
 
@@ -30,6 +31,12 @@ describe("C4 print — Claude Code council.md", () => {
     expect(file.content).toContain("description:");
     expect(file.content).toContain("argument-hint:");
     expect(file.content).toContain("allowed-tools:");
+  });
+
+  it("does not require jq on the user's machine", () => {
+    expect(file.content).toContain("Bash(node:*)");
+    expect(file.content).not.toContain("Bash(jq:*)");
+    expect(file.content).not.toContain("jq -");
   });
 
   it("references all three env vars", () => {
@@ -81,6 +88,23 @@ describe("C4 print — Codex council.md (real)", () => {
   it("the !`...` bash block contains no inner backticks", () => {
     const bash = extractBashBlock(file.content);
     expect(bash).not.toContain("`");
+  });
+});
+
+describe("C4 print — Codex plugin manifest", () => {
+  const file = codexPluginManifestFile();
+
+  it("targets the required Codex plugin manifest path", () => {
+    expect(file.path).toBe(
+      "~/.codex/plugins/council-commands/.codex-plugin/plugin.json",
+    );
+  });
+
+  it("declares the council-commands plugin name", () => {
+    const parsed = JSON.parse(file.content);
+    expect(parsed.name).toBe("council-commands");
+    expect(parsed.license).toBe("Apache-2.0");
+    expect(parsed.interface.displayName).toBe("Council Commands");
   });
 });
 

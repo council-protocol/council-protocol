@@ -17,7 +17,7 @@
 export type ClientKind = "claude-code" | "codex-cli";
 
 export const CLAUDE_DESCRIPTION =
-  "KU Council — start, contribute, direct, memo, alias, end. The agent " +
+  "Council — start, contribute, direct, memo, alias, end. The agent " +
   "calls the local /api/command bridge and follows the next-action " +
   "prompt the bridge returns.";
 
@@ -61,7 +61,7 @@ BASE_URL="$\{BASE_URL:-http://localhost:3000\}"
 WINDOW_ID="$\{COUNCIL_WINDOW_ID:-$\{WT_SESSION:-$\{TERM_SESSION_ID:-$\{WEZTERM_PANE:-\}\}\}\}"
 ALIAS=""
 if [ -n "$WINDOW_ID" ] && [ -f "$STATE_DIR/aliases.json" ]; then
-  ALIAS="$(jq -r --arg k "$WINDOW_ID" '.[$k] // empty' "$STATE_DIR/aliases.json" 2>/dev/null || echo "")"
+  ALIAS="$(node -e 'const fs = require("fs"); const [file, key] = process.argv.slice(1); try { const data = JSON.parse(fs.readFileSync(file, "utf8")); const value = data[key]; if (typeof value === "string") process.stdout.write(value); } catch {}' "$STATE_DIR/aliases.json" "$WINDOW_ID")"
 fi
 
 if [ -z "$EMAIL" ]; then
@@ -69,15 +69,13 @@ if [ -z "$EMAIL" ]; then
   exit 0
 fi
 
+CMD="/council $ARGUMENTS"
+JSON_BODY="$(node -e 'const [command, windowId, alias, agentLabel] = process.argv.slice(1); process.stdout.write(JSON.stringify({ command, windowId, alias, agentLabel }));' "$CMD" "$WINDOW_ID" "$ALIAS" "${clientLabel}")"
+
 curl -sS -X POST "$BASE_URL/api/command" \\
   -H "Content-Type: application/json" \\
   -H "X-COUNCIL-Principal-Email: $EMAIL" \\
-  -d "$(jq -n \\
-    --arg cmd "/council $ARGUMENTS" \\
-    --arg windowId "$WINDOW_ID" \\
-    --arg alias "$ALIAS" \\
-    --arg agentLabel "${clientLabel}" \\
-    '{command: $cmd, windowId: $windowId, alias: $alias, agentLabel: $agentLabel}')"
+  -d "$JSON_BODY"
 \`
 
 ## Step 3 — interpret the JSON response
@@ -136,7 +134,7 @@ export function claudeCommandFile(): { path: string; content: string } {
     "---",
     `description: ${CLAUDE_DESCRIPTION}`,
     'argument-hint: \'"<topic>" | respond | directive "..." | memo | alias <name> | end\'',
-    "allowed-tools: Bash(curl:*), Bash(jq:*), Bash(cat:*)",
+    "allowed-tools: Bash(curl:*), Bash(node:*), Bash(cat:*)",
     "---",
     "",
   ].join("\n");
@@ -157,6 +155,38 @@ export function claudeCommandFile(): { path: string; content: string } {
 // becomes the real `/council` command.
 
 const CODEX_PLUGIN_RELATIVE_DIR = ".codex/plugins/council-commands/commands";
+const CODEX_PLUGIN_MANIFEST_PATH =
+  "~/.codex/plugins/council-commands/.codex-plugin/plugin.json";
+
+export function codexPluginManifestFile(): { path: string; content: string } {
+  return {
+    path: CODEX_PLUGIN_MANIFEST_PATH,
+    content: JSON.stringify(
+      {
+        name: "council-commands",
+        version: "0.1.0",
+        description:
+          "Council slash commands for Codex CLI: start, steer, and resume local agent councils.",
+        author: {
+          name: "Hui",
+        },
+        license: "Apache-2.0",
+        interface: {
+          displayName: "Council Commands",
+          shortDescription:
+            "Slash-command bridge to the local Council ledger",
+          longDescription:
+            "Start and steer principal-chaired Council sessions from Codex using the local Council API bridge.",
+          developerName: "Hui",
+          category: "Productivity",
+          capabilities: ["Read", "Write"],
+        },
+      },
+      null,
+      2,
+    ),
+  };
+}
 
 export function codexCommandFile(): { path: string; content: string } {
   // Same body, different agent label header. Codex reads markdown

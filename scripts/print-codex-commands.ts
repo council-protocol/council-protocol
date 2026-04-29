@@ -4,13 +4,16 @@
  *
  * Per spec UX1 §5.4 (and reuse-map.md), Codex's home-local plugin
  * command path is not yet authoritatively documented. This printer
- * emits TWO files:
+ * emits THREE files:
  *
- *   1. ~/.codex/plugins/council-commands/commands/council-test.md
+ *   1. ~/.codex/plugins/council-commands/.codex-plugin/plugin.json
+ *      — plugin manifest required for Codex to discover the commands.
+ *
+ *   2. ~/.codex/plugins/council-commands/commands/council-test.md
  *      — a throwaway spike that proves Codex CLI loads the file
  *      and triggers its body.
  *
- *   2. ~/.codex/plugins/council-commands/commands/council.md
+ *   3. ~/.codex/plugins/council-commands/commands/council.md
  *      — the real /council command, same body as the Claude file
  *      with agent_label="codex-cli".
  *
@@ -34,17 +37,31 @@
  * to $HOME, and offsets past the "=== FILE: " prefix (11 chars, not
  * 10 — there's a space after the colon):
  *
- *   mkdir -p ~/.codex/plugins/council-commands/commands
  *   pnpm exec tsx scripts/print-codex-commands.ts | awk -v H="$HOME" '
- *     /^=== FILE: /  { path = substr($0, 11); sub(/^~/, H, path); next }
+ *     /^=== FILE: /  {
+ *       path = substr($0, 11)
+ *       sub(/^~/, H, path)
+ *       dir = path
+ *       sub(/\/[^\/]*$/, "", dir)
+ *       system("mkdir -p \"" dir "\"")
+ *       next
+ *     }
  *     /^=== END FILE$/ { path = ""; next }
  *     path           { print > path }
  *   '
  */
-import { codexCommandFile, codexSpikeFile } from "./command-templates";
+import {
+  codexCommandFile,
+  codexPluginManifestFile,
+  codexSpikeFile,
+} from "./command-templates";
 
 function main(): void {
-  for (const file of [codexSpikeFile(), codexCommandFile()]) {
+  for (const file of [
+    codexPluginManifestFile(),
+    codexSpikeFile(),
+    codexCommandFile(),
+  ]) {
     process.stdout.write(`=== FILE: ${file.path}\n`);
     process.stdout.write(file.content);
     if (!file.content.endsWith("\n")) process.stdout.write("\n");

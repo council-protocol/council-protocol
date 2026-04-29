@@ -71,13 +71,47 @@ pnpm council:print-claude-commands | awk -v H="$HOME" '
 '
 
 # Codex CLI (writes both the real /council file and a /council-test
-# spike that proves Codex picks up the plugin path)
-mkdir -p ~/.codex/plugins/council-commands/commands
+# spike, plus the .codex-plugin/plugin.json manifest Codex needs to
+# discover the command files)
 pnpm council:print-codex-commands | awk -v H="$HOME" '
-  /^=== FILE: /  { path = substr($0, 11); sub(/^~/, H, path); next }
+  /^=== FILE: /  {
+    path = substr($0, 11)
+    sub(/^~/, H, path)
+    dir = path
+    sub(/\/[^\/]*$/, "", dir)
+    system("mkdir -p \"" dir "\"")
+    next
+  }
   /^=== END FILE$/ { path = ""; next }
   path           { print > path }
 '
+
+# Codex also needs the plugin directory exposed through a local
+# marketplace and explicitly enabled in ~/.codex/config.toml.
+mkdir -p ~/.codex/.agents/plugins
+cat > ~/.codex/.agents/plugins/marketplace.json <<'JSON'
+{
+  "name": "hui-local",
+  "interface": { "displayName": "Hui local" },
+  "plugins": [
+    {
+      "name": "council-commands",
+      "source": { "source": "local", "path": "./plugins/council-commands" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}
+JSON
+codex plugin marketplace add "$HOME/.codex" || true
+python3 - <<'PY'
+from pathlib import Path
+path = Path.home() / ".codex" / "config.toml"
+text = path.read_text() if path.exists() else ""
+block = '\n[plugins."council-commands@hui-local"]\nenabled = true\n'
+if '[plugins."council-commands@hui-local"]' not in text:
+    path.write_text(text.rstrip() + block)
+PY
 ```
 
 Restart each agent CLI so the new command files are picked up.
