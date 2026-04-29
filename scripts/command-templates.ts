@@ -69,6 +69,13 @@ The helper prints clean markdown or a next-action block:
   window or agent to use next.
 - Do not print cross-window routing hints such as \`→ Codex ...\` or
   \`→ Claude ...\`. The principal controls turn-taking.
+- Do not shell out to \`python3\`, \`jq\`, \`awk\`, or similar to
+  inspect or pretty-print MCP tool responses. The handoff and other
+  council.* tools already return rendered markdown in the tool
+  result; read it inline. Bash is reserved for the bridge POST
+  above and for principal-instructed file edits — not for
+  parsing your own tool output. (Disqualifying-feel rule per spec
+  §12: "user looks at MCP tool names in the response".)
 `;
 
 export function commandBody(client: ClientKind): string {
@@ -129,11 +136,19 @@ export function claudeCommandFile(): { path: string; content: string } {
 // command that proves Codex CLI loads home-local plugin commands
 // and triggers the body. Once verified, the same body template
 // becomes the real `/council` command.
+//
+// IMPORTANT install location: Codex's home-local marketplace
+// (~/.agents/plugins/marketplace.json with source=/home/hui) reads
+// plugins from `~/plugins/<name>/`. Codex syncs that source into
+// its derived cache at `~/.codex/plugins/cache/<marketplace>/<name>/local/`.
+// We MUST install to the source — writes to the cache get clobbered
+// on the next sync. Earlier dogfood iterations bounced between the
+// two locations; this comment is here so the next person doesn't
+// rediscover the same bug.
 
-const CODEX_PLUGIN_RELATIVE_DIR =
-  ".codex/plugins/cache/hui-local/council-commands/local/commands";
-const CODEX_PLUGIN_MANIFEST_PATH =
-  "~/.codex/plugins/cache/hui-local/council-commands/local/.codex-plugin/plugin.json";
+const CODEX_PLUGIN_RELATIVE_DIR = "plugins/council-commands";
+const CODEX_PLUGIN_COMMANDS_DIR = `${CODEX_PLUGIN_RELATIVE_DIR}/commands`;
+const CODEX_PLUGIN_MANIFEST_PATH = `~/${CODEX_PLUGIN_RELATIVE_DIR}/.codex-plugin/plugin.json`;
 
 export function codexPluginManifestFile(): { path: string; content: string } {
   return {
@@ -179,7 +194,7 @@ export function codexCommandFile(): { path: string; content: string } {
     "",
   ].join("\n");
   return {
-    path: `~/${CODEX_PLUGIN_RELATIVE_DIR}/council.md`,
+    path: `~/${CODEX_PLUGIN_COMMANDS_DIR}/council.md`,
     content: front + commandBody("codex-cli"),
   };
 }
@@ -204,7 +219,7 @@ export function codexSpikeFile(): { path: string; content: string } {
     "Codex command path and update the installer.",
   ].join("\n");
   return {
-    path: `~/${CODEX_PLUGIN_RELATIVE_DIR}/council-test.md`,
+    path: `~/${CODEX_PLUGIN_COMMANDS_DIR}/council-test.md`,
     content: body,
   };
 }

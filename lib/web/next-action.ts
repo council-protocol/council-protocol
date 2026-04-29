@@ -58,6 +58,9 @@ export function promptForRespond(input: NextActionInput): string {
     "    are standing by. Do not tell the principal which window to use.",
     "  - do not print cross-window routing hints such as `→ Codex ...`",
     "    or `→ Claude ...`. The principal controls turn-taking.",
+    "  - read the council.handoff result inline. Do not shell out to",
+    "    python3 / jq / awk to pretty-print or extract fields — the",
+    "    markdown the tool returns is already the display form.",
     note(input.note),
   ]
     .filter(Boolean)

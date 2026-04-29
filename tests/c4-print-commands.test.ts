@@ -62,7 +62,7 @@ describe("C4 print — Codex council.md (real)", () => {
 
   it("targets the home-local plugin command path", () => {
     expect(file.path).toBe(
-      "~/.codex/plugins/cache/hui-local/council-commands/local/commands/council.md",
+      "~/plugins/council-commands/commands/council.md",
     );
   });
 
@@ -91,7 +91,7 @@ describe("C4 print — Codex plugin manifest", () => {
 
   it("targets the required Codex plugin manifest path", () => {
     expect(file.path).toBe(
-      "~/.codex/plugins/cache/hui-local/council-commands/local/.codex-plugin/plugin.json",
+      "~/plugins/council-commands/.codex-plugin/plugin.json",
     );
   });
 
@@ -108,7 +108,7 @@ describe("C4 print — Codex council-test.md (spike)", () => {
 
   it("targets the same plugin commands directory", () => {
     expect(file.path).toBe(
-      "~/.codex/plugins/cache/hui-local/council-commands/local/commands/council-test.md",
+      "~/plugins/council-commands/commands/council-test.md",
     );
   });
 
