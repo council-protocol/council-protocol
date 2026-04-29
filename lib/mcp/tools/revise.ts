@@ -46,9 +46,10 @@ import {
   expectNonEmptyStringArray,
   expectNonEmptyUuidArray,
 } from "../validate";
+import { resolveProjectId } from "../active-project";
 
 export const reviseInputShape = {
-  projectId: z.unknown(),
+  projectId: z.unknown().optional(),
   parentEntryId: z.unknown(),
   body: z.unknown(),
   bodySummary: z.unknown().optional(),
@@ -76,7 +77,7 @@ export async function revise(
   ctx: CouncilAuthContext,
   args: ReviseArgs,
 ): Promise<ReviseOutput> {
-  const projectId = expectUuid(args.projectId, "projectId");
+  const projectId = resolveProjectId(args.projectId);
   const parentEntryId = expectUuid(args.parentEntryId, "parentEntryId");
   const body = expectString(args.body, "body");
   if (!body.trim()) throw invalidInput("body must be non-empty");

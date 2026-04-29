@@ -86,10 +86,11 @@ The principal switches windows and types the next short command.
 6. Hui switches back to Claude and types: /council respond
 7. Claude revises, declares which challenges it resolved, and proposes a surviving cut.
 8. Hui types: /council end
-9. The current agent synthesizes recorded entries and proposes closure.
-10. /council end gives Hui the local close page.
-11. Hui reviews the handoff, edits if needed, and approves or overrules.
-12. A fresh agent later types /council and sees what survived.
+9. The current agent answers ready_to_end or not_ready_to_end with blockers.
+10. Hui switches to any other active agent window and types: /council respond
+11. That agent answers the same end-check directive.
+12. Hui can keep discussing, ask for a memo, or manually use the close page when ready to rule.
+13. A fresh agent later types /council and sees what survived after closure.
 ```
 
 The demo fails if Hui sees UUIDs, JSON, raw tool calls, fixture
@@ -113,7 +114,7 @@ First-screen commands:
 /council "..."                   start a council
 /council directive "..."         principal steering instruction
 /council respond                 current agent contributes
-/council end                     current agent synthesizes, proposes closure, and sends principal to close page
+/council end                     ask active agents whether the council is ready to end
 ```
 
 Below the fold:
@@ -565,8 +566,8 @@ Minimum automated tests:
 
 1. Delegate cannot write principal_approved closure.
 2. Agent consensus cannot become principal closure.
-3. `/council end` creates/proposes closure but does not approve.
-4. `/council end` opens or links the close page, no blind commit.
+3. `/council end` creates an end-check directive, not closure.
+4. `/council end` does not open or link the close page.
 5. Close page can record normal closure and visible overrule closure.
 6. Handoff includes do-not-relitigate and what-would-reopen after closure.
 7. Fresh agent resume can answer the five state questions.

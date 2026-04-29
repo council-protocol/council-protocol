@@ -38,14 +38,14 @@ import {
   expectString,
   expectStringOptional,
   expectStructuredJson,
-  expectUuid,
   expectUuidOptional,
   expectUuidArray,
   expectNonEmptyStringArray,
 } from "../validate";
+import { resolveProjectId } from "../active-project";
 
 export const respondInputShape = {
-  projectId: z.unknown(),
+  projectId: z.unknown().optional(),
   body: z.unknown(),
   bodySummary: z.unknown().optional(),
   structuredJson: z.unknown().optional(),
@@ -73,7 +73,7 @@ export async function respond(
   ctx: CouncilAuthContext,
   args: RespondArgs,
 ): Promise<RespondOutput> {
-  const projectId = expectUuid(args.projectId, "projectId");
+  const projectId = resolveProjectId(args.projectId);
   const body = expectString(args.body, "body");
   if (!body.trim()) throw invalidInput("body must be non-empty");
 

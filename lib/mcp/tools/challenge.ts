@@ -49,6 +49,7 @@ import {
   expectStructuredJson,
   expectUuid,
 } from "../validate";
+import { resolveProjectId } from "../active-project";
 
 const SEVERITY = ["blocker", "medium", "nit"] as const;
 type Severity = (typeof SEVERITY)[number];
@@ -60,7 +61,7 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const challengeInputShape = {
-  projectId: z.unknown(),
+  projectId: z.unknown().optional(),
   targetEntryId: z.unknown(),
   body: z.unknown(),
   bodySummary: z.unknown().optional(),
@@ -153,7 +154,7 @@ export async function challenge(
   ctx: CouncilAuthContext,
   args: ChallengeArgs,
 ): Promise<ChallengeOutput> {
-  const projectId = expectUuid(args.projectId, "projectId");
+  const projectId = resolveProjectId(args.projectId);
   const targetEntryId = expectUuid(args.targetEntryId, "targetEntryId");
   const body = expectString(args.body, "body");
   if (!body.trim()) throw invalidInput("body must be non-empty");

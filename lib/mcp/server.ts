@@ -143,7 +143,7 @@ function registerHandoff(
     {
       title: "Read project state for the next agent",
       description:
-        "Return a state-organized projection of the council: state-source flag (principal_approved | agent_provisional | none), endorsed/rejected/unresolved points, do_not_relitigate, current_cut, what_would_reopen, plus raw entries[] and decisions[] for downstream selection. Cross-principal projectId returns not_found. Inputs: projectId (UUID); purpose ∈ {review, revise, respond, resume, audit, close}, default 'respond'.",
+        "Return a state-organized projection of the council: state-source flag (principal_approved | agent_provisional | none), endorsed/rejected/unresolved points, do_not_relitigate, current_cut, what_would_reopen, plus raw entries[] and decisions[] for downstream selection. If projectId is omitted, uses ~/.council/current-project. Cross-principal projectId returns not_found. Inputs: optional projectId (UUID); purpose ∈ {review, revise, respond, resume, audit, close}, default 'respond'.",
       inputSchema: handoffInputShape,
       annotations: READ_ONLY_ANNOTATIONS,
     },
@@ -173,7 +173,7 @@ function registerRespond(
     {
       title: "Current agent contributes a draft to the active council",
       description:
-        "Append a kind='draft' entry to a project you own. structuredJson MUST carry non-empty `claims` (1+ atomic statements the agent stands behind). Optional fields: bodySummary, parentEntryId, refs, structuredJson.options/preferred_option/agrees_with_entry_ids/phase. actor_id / actor_kind are SERVER-RESOLVED from auth context. Cross-project parent/refs return invalid_input. Returns { entry: EntryRow }.",
+        "Append a kind='draft' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims` (1+ atomic statements the agent stands behind). Optional fields: bodySummary, parentEntryId, refs, structuredJson.options/preferred_option/agrees_with_entry_ids/phase. actor_id / actor_kind are SERVER-RESOLVED from auth context. Cross-project parent/refs return invalid_input. Returns { entry: EntryRow }.",
       inputSchema: respondInputShape,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -194,7 +194,7 @@ function registerChallenge(
     {
       title: "Current agent files a structured objection",
       description:
-        "Append a kind='review' entry. targetEntryId (top-level) names the primary entry under review. structuredJson.challenges MUST be a non-empty array; each challenge has target_entry_id (UUID, same project), severity ∈ {blocker, medium, nit}, text (non-empty). structuredJson.agreement is optional ∈ {agree, partial, disagree, abstain}. Free-form objections without target_entry_id are rejected. Returns { entry: EntryRow }.",
+        "Append a kind='review' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. targetEntryId (top-level) names the primary entry under review. structuredJson.challenges MUST be a non-empty array; each challenge has target_entry_id (UUID, same project), severity ∈ {blocker, medium, nit}, text (non-empty). structuredJson.agreement is optional ∈ {agree, partial, disagree, abstain}. Free-form objections without target_entry_id are rejected. Returns { entry: EntryRow }.",
       inputSchema: challengeInputShape,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -215,7 +215,7 @@ function registerRevise(
     {
       title: "Current agent revises in response to challenges",
       description:
-        "Append a kind='revision' entry. parentEntryId names the original draft. structuredJson MUST carry non-empty `claims` AND non-empty `resolves_entry_ids` (the review entries this revision intends to resolve, all in the same project). Optional: chosen_option, rejected_options, phase. Returns { entry: EntryRow }.",
+        "Append a kind='revision' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. parentEntryId names the original draft. structuredJson MUST carry non-empty `claims` AND non-empty `resolves_entry_ids` (the review entries this revision intends to resolve, all in the same project). Optional: chosen_option, rejected_options, phase. Returns { entry: EntryRow }.",
       inputSchema: reviseInputShape,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -236,7 +236,7 @@ function registerMemo(
     {
       title: "Current agent records a canonical memo",
       description:
-        "Append a kind='memo' entry that snapshots the council's current judgment state. structuredJson MUST carry non-empty `claims`. Optional fields (snake_case): surviving_points, rejected_branches, unresolved_objections, do_not_relitigate, current_cut, what_would_reopen, suggested_next_step. A memo is NOT closure — it cannot create or mutate any decision row, including principal_approved. Closure is principal-only via the close page (C5). Returns { entry: EntryRow }.",
+        "Append a kind='memo' entry that snapshots the active council's current judgment state (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims`. Optional fields (snake_case): surviving_points, rejected_branches, unresolved_objections, do_not_relitigate, current_cut, what_would_reopen, suggested_next_step. A memo is NOT closure — it cannot create or mutate any decision row, including principal_approved. Closure is principal-only via the close page (C5). Returns { entry: EntryRow }.",
       inputSchema: memoInputShape,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -257,7 +257,7 @@ function registerProposeClose(
     {
       title: "Current agent proposes a closure",
       description:
-        "Write an agent_provisional decision. whatWouldReopen is REQUIRED (use 'final_no_reopen' for principal-final). Optional: targetEntryId (typically the canonical memo entry), endorsedPoints, rejectedPoints, unresolvedPoints, doNotRelitigate, currentCut, rationale. closure_type is NOT accepted on this path — the principal sets it when approving via the close page. Returns { decision: DecisionRow }.",
+        "Write an agent_provisional decision for the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. whatWouldReopen is REQUIRED (use 'final_no_reopen' for principal-final). Optional: targetEntryId (typically the canonical memo entry), endorsedPoints, rejectedPoints, unresolvedPoints, doNotRelitigate, currentCut, rationale. closure_type is NOT accepted on this path — the principal sets it when approving via the close page. Returns { decision: DecisionRow }.",
       inputSchema: proposeCloseInputShape,
       annotations: WRITE_ANNOTATIONS,
     },

@@ -23,7 +23,6 @@
  *   #1 Delegate cannot write principal_approved (DB CHECK already
  *      proven in C1; here we verify the close page path uses
  *      actor_kind='principal' on every insert).
- *   #4 /council end links the close page (closeUrl in handler resp).
  *   #5 Close page records normal AND visible overrule closure.
  *   #6 Post-closure handoff carries do-not-relitigate +
  *      what-would-reopen.
@@ -273,6 +272,23 @@ describe("C5 close page — GET /close/:id", () => {
     expect(html).toContain("Close council: c5-empty");
     // No prefill values from the provisional — form is empty.
     expect(html).not.toContain("modified B");
+  });
+
+  it("also accepts an agent_provisional decision id and resolves its council", async () => {
+    const principal = await seedPrincipal();
+    const project = await seedProject(principal.id, "c5-decision-id-route");
+    const agent = await seedAgent(principal.id);
+    const provisional = await seedProvisional(project.id, agent.id, {
+      endorsedPoints: ["decision id route works"],
+    });
+
+    const r = await fetch(`${baseUrl}/close/${provisional.id}`);
+    expect(r.status).toBe(200);
+    const html = await r.text();
+    expect(html).toContain("Close council: c5-decision-id-route");
+    expect(html).toContain("decision id route works");
+    // The rendered form canonicalizes back to the project id.
+    expect(html).toContain(`/close/${project.id}`);
   });
 
   it("404s on a malformed (non-UUID) project id", async () => {
@@ -533,11 +549,11 @@ describe("C5 close page — POST /close/:id (validation)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// /council end → closeUrl integration (conformance #4)
+// /council end → end-check, not close-page handoff
 // ---------------------------------------------------------------------------
 
-describe("C5 — /council end emits closeUrl pointing at the close page", () => {
-  it("ended response includes closeUrl that the close page accepts", async () => {
+describe("C5 — /council end does not push the close page", () => {
+  it("returns an end-check prompt without closeUrl", async () => {
     const principal = await seedPrincipal();
     const project = await seedProject(principal.id, "c5-end-link");
     const agent = await seedAgent(principal.id);
@@ -564,12 +580,12 @@ describe("C5 — /council end emits closeUrl pointing at the close page", () => 
     expect(r.status).toBe(200);
     const json = (await r.json()) as Record<string, unknown>;
     expect(json.ok).toBe(true);
-    expect(json.kind).toBe("ended");
-    expect(json.closeUrl).toBe(`/close/${project.id}`);
-    expect(json.nextActionPrompt as string).toContain(`/close/${project.id}`);
-
-    // The close page renders fine when hit at that path.
-    const close = await fetch(`${baseUrl}${json.closeUrl as string}`);
-    expect(close.status).toBe(200);
+    expect(json.kind).toBe("agent_action");
+    expect(json).not.toHaveProperty("closeUrl");
+    expect(json.nextActionPrompt as string).toContain("ready_to_end");
+    expect(json.nextActionPrompt as string).toContain(
+      "Do not call `council.propose_close`",
+    );
+    expect(json.nextActionPrompt as string).not.toContain("/close/");
   });
 });

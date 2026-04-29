@@ -97,17 +97,6 @@ export type HandlerResponse =
       windowId: string;
       alias: string;
     }
-  | {
-      ok: true;
-      kind: "ended";
-      projectKey: string;
-      nextActionPrompt: string;
-      /** Path to the close page on the same /api/command host.
-       *  Slash-command body composes the absolute URL by prefixing
-       *  COUNCIL_API_BASE_URL. Spec §11 conformance test #4: end must
-       *  link the close page; no blind commit. */
-      closeUrl: string;
-    }
   | { ok: false; error: string; hint?: string };
 
 // ---------------------------------------------------------------------------
@@ -280,6 +269,7 @@ async function handleStart(
 
   const viewerName = input.alias ?? input.agentLabel ?? "current agent";
   const prompt = promptForStart({
+    projectId: p.id,
     projectKey: p.key,
     viewerName,
   });
@@ -318,6 +308,7 @@ async function handleDirective(
 
   const viewerName = input.alias ?? input.agentLabel ?? "current agent";
   const prompt = promptForDirectiveAck({
+    projectId: proj.id,
     projectKey: proj.key,
     viewerName,
     directiveBody: body,
@@ -345,6 +336,7 @@ async function handleRespond(
 
   const viewerName = input.alias ?? input.agentLabel ?? "current agent";
   const prompt = promptForRespond({
+    projectId: proj.id,
     projectKey: proj.key,
     viewerName,
     note,
@@ -370,6 +362,7 @@ async function handleMemo(
 
   const viewerName = input.alias ?? input.agentLabel ?? "current agent";
   const prompt = promptForMemo({
+    projectId: proj.id,
     projectKey: proj.key,
     viewerName,
     note,
@@ -431,34 +424,36 @@ async function handleEnd(
     };
   }
 
-  // Write the principal's summarize directive so handoff renders it
-  // as the "current phase = wrapping up" signal.
+  // Write an end-check directive. This is intentionally not closure:
+  // `/council end` asks each manually-selected agent window whether
+  // the council is ready to end. It must not ask the current agent to
+  // propose closure or print a close-page URL.
   await submitEntry(input.db, ctx, {
     projectId: proj.id,
     kind: "directive",
-    body: note ?? "End of debate. Synthesize a final memo and propose closure.",
+    body:
+      note ??
+      "End check: Are we ready to end this council? Answer ready_to_end or not_ready_to_end with blockers.",
     structuredJson: {
-      directive_type: "summarize",
+      directive_type: "end_check",
       directive_target: null,
       window_id: input.windowId,
     },
   });
 
-  const closeUrl = `/close/${proj.id}`;
   const viewerName = input.alias ?? input.agentLabel ?? "current agent";
   const prompt = promptForEnd({
+    projectId: proj.id,
     projectKey: proj.key,
     viewerName,
     note,
-    closeUrl,
   });
 
   return {
     ok: true,
-    kind: "ended",
+    kind: "agent_action",
     projectKey: proj.key,
     nextActionPrompt: prompt,
-    closeUrl,
   };
 }
 

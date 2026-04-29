@@ -38,12 +38,12 @@ import {
   expectString,
   expectStringArray,
   expectStringOptional,
-  expectUuid,
   expectUuidOptional,
 } from "../validate";
+import { resolveProjectId } from "../active-project";
 
 export const proposeCloseInputShape = {
-  projectId: z.unknown(),
+  projectId: z.unknown().optional(),
   targetEntryId: z.unknown().optional(),
   endorsedPoints: z.unknown().optional(),
   rejectedPoints: z.unknown().optional(),
@@ -73,7 +73,7 @@ export async function proposeClose(
   ctx: CouncilAuthContext,
   args: ProposeCloseArgs,
 ): Promise<ProposeCloseOutput> {
-  const projectId = expectUuid(args.projectId, "projectId");
+  const projectId = resolveProjectId(args.projectId);
   const targetEntryId = expectUuidOptional(args.targetEntryId, "targetEntryId");
   const endorsedPoints = expectStringArray(
     args.endorsedPoints,

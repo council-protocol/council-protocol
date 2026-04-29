@@ -15,7 +15,7 @@
  *   - respond: returns prompt only (no DB write)
  *   - memo: returns prompt only
  *   - alias: writes alias file; rejects if no windowId
- *   - end: refuses on empty council; otherwise writes summarize directive
+ *   - end: refuses on empty council; otherwise writes end-check directive
  */
 import {
   describe,
@@ -467,7 +467,7 @@ describe("C4 handler — /council end", () => {
     }
   });
 
-  it("writes a summarize directive when there are substantive entries", async () => {
+  it("writes an end-check directive when there are substantive entries", async () => {
     const principal = await seedPrincipal();
     const start = await handleCommand(
       input({ kind: "start", topic: "active" }, principal),
@@ -490,22 +490,25 @@ describe("C4 handler — /council end", () => {
 
     const r = await handleCommand(input({ kind: "end" }, principal));
     expect(r.ok).toBe(true);
-    if (r.ok && r.kind === "ended") {
-      // End prompt directs the agent to call council.propose_close.
-      expect(r.nextActionPrompt).toContain("council.propose_close");
+    if (r.ok && r.kind === "agent_action") {
+      // End-check asks the current agent to answer readiness; it must
+      // not propose closure or print a close page.
+      expect(r.nextActionPrompt).toContain("ready_to_end");
+      expect(r.nextActionPrompt).toContain("not_ready_to_end");
+      expect(r.nextActionPrompt).toContain("Do not call `council.propose_close`");
     }
 
-    // Summarize directive exists.
+    // End-check directive exists.
     const entries = await db
       .select()
       .from(schema.entry)
       .where(eq(schema.entry.projectId, start.projectId));
-    const summarizes = entries.filter((e) => {
+    const endChecks = entries.filter((e) => {
       if (e.kind !== "directive") return false;
       const sj = e.structuredJson as Record<string, unknown>;
-      return sj["directive_type"] === "summarize";
+      return sj["directive_type"] === "end_check";
     });
-    expect(summarizes).toHaveLength(1);
+    expect(endChecks).toHaveLength(1);
   });
 });
 

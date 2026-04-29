@@ -47,14 +47,14 @@ import {
   expectString,
   expectStringOptional,
   expectStructuredJson,
-  expectUuid,
   expectUuidOptional,
   expectUuidArray,
   expectNonEmptyStringArray,
 } from "../validate";
+import { resolveProjectId } from "../active-project";
 
 export const memoInputShape = {
-  projectId: z.unknown(),
+  projectId: z.unknown().optional(),
   body: z.unknown(),
   bodySummary: z.unknown().optional(),
   structuredJson: z.unknown().optional(),
@@ -82,7 +82,7 @@ export async function memo(
   ctx: CouncilAuthContext,
   args: MemoArgs,
 ): Promise<MemoOutput> {
-  const projectId = expectUuid(args.projectId, "projectId");
+  const projectId = resolveProjectId(args.projectId);
   const body = expectString(args.body, "body");
   if (!body.trim()) throw invalidInput("body must be non-empty");
 

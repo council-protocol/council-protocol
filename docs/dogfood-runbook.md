@@ -187,13 +187,11 @@ Set per-window aliases so prompts read natural:
 
 # Hui closes
 /council end
-# → Bridge writes the summarize directive; the addressed agent
-#   synthesizes a memo via council.memo and proposes closure via
-#   council.propose_close. The response carries closeUrl; the agent
-#   prints `http://127.0.0.1:3000/close/<id>`.
-
-# Hui opens that URL in a browser, edits the prefilled fields if he
-# wants, and clicks Approve closure. < 30 seconds.
+# → Bridge writes an end-check directive. The current agent answers
+#   ready_to_end or not_ready_to_end with blockers.
+# Hui can then switch to any other active agent window and run:
+/council respond
+# → That agent sees the same end-check directive and answers readiness.
 ```
 
 ## 6. Verify fresh-agent resume

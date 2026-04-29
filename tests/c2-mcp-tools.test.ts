@@ -19,7 +19,11 @@ import {
   beforeAll,
   afterAll,
   beforeEach,
+  afterEach,
 } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -29,6 +33,7 @@ import { buildCouncilMcpServer } from "@/lib/mcp/server";
 import { buildAuthContextForTest } from "@/lib/mcp/auth";
 import { getOrCreateLocalAgent } from "@/lib/protocol/agent";
 import type { AgentIdentity } from "@/lib/protocol/agent";
+import { writeCurrentProjectId } from "@/lib/web/state-files";
 import { eq } from "drizzle-orm";
 
 const TEST_DATABASE_URL =
@@ -37,6 +42,7 @@ const TEST_DATABASE_URL =
 
 let pool: Pool;
 let db: ReturnType<typeof drizzle<typeof schema>>;
+let stateDir: string;
 
 beforeAll(() => {
   pool = new Pool({ connectionString: TEST_DATABASE_URL });
@@ -56,6 +62,13 @@ async function truncateAll() {
 
 beforeEach(async () => {
   await truncateAll();
+  stateDir = mkdtempSync(join(tmpdir(), "council-c2-tools-"));
+  process.env.COUNCIL_STATE_DIR = stateDir;
+});
+
+afterEach(() => {
+  delete process.env.COUNCIL_STATE_DIR;
+  if (stateDir) rmSync(stateDir, { recursive: true, force: true });
 });
 
 type Seed = {
@@ -117,6 +130,22 @@ function structuredOf(result: unknown): Record<string, unknown> {
 // ---------------------------------------------------------------------------
 
 describe("council.handoff", () => {
+  it("uses ~/.council/current-project when projectId is omitted", async () => {
+    const s = await seed();
+    writeCurrentProjectId(s.projectId);
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.handoff",
+        arguments: {},
+      });
+      const sc = structuredOf(result);
+      expect(sc.projectId).toBe(s.projectId);
+    } finally {
+      await close();
+    }
+  });
+
   it("returns the empty-project shape for a fresh council", async () => {
     const s = await seed();
     const { client, close } = await bootClient(s);
@@ -190,6 +219,25 @@ describe("council.handoff", () => {
 // ---------------------------------------------------------------------------
 
 describe("council.respond", () => {
+  it("writes to ~/.council/current-project when projectId is omitted", async () => {
+    const s = await seed();
+    writeCurrentProjectId(s.projectId);
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.respond",
+        arguments: {
+          body: "active project response",
+          structuredJson: { claims: ["active pointer works"] },
+        },
+      });
+      const entry = structuredOf(result).entry as { projectId: string };
+      expect(entry.projectId).toBe(s.projectId);
+    } finally {
+      await close();
+    }
+  });
+
   it("writes a draft entry with claims-stamped structuredJson", async () => {
     const s = await seed();
     const { client, close } = await bootClient(s);

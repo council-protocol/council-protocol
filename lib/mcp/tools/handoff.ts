@@ -24,11 +24,8 @@ import type { DB } from "@/lib/db/client";
 import type { CouncilAuthContext } from "../auth";
 import { requireAuthenticated } from "../auth";
 import { notFound } from "../errors";
-import {
-  expectEnum,
-  expectStringOptional,
-  expectUuid,
-} from "../validate";
+import { expectEnum, expectStringOptional } from "../validate";
+import { resolveProjectId } from "../active-project";
 import { decision, entry, project } from "@/lib/db/schema";
 import { resolveWindowId } from "../render/window";
 import { resolveAlias } from "../render/aliases";
@@ -40,7 +37,7 @@ import {
 } from "../render/markdown";
 
 export const handoffInputShape = {
-  projectId: z.unknown(),
+  projectId: z.unknown().optional(),
   purpose: z.unknown().optional(),
 } as const;
 
@@ -125,7 +122,7 @@ export async function packHandoff(
 ): Promise<HandoffPack> {
   requireAuthenticated(ctx);
 
-  const projectId = expectUuid(args.projectId, "projectId");
+  const projectId = resolveProjectId(args.projectId);
   const purpose = parsePurpose(args.purpose);
 
   // Cross-principal access collapses to not_found (privacy).

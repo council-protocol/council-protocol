@@ -17,6 +17,8 @@
 export type AgentRole = "respond" | "synthesize" | "audit";
 
 export type NextActionInput = {
+  /** Internal MCP tool argument. Agents use it; do not print it. */
+  projectId: string;
   projectKey: string;
   /** The viewer's display name (alias if set, else label). */
   viewerName: string;
@@ -35,6 +37,7 @@ export function promptForRespond(input: NextActionInput): string {
     `You are ${input.viewerName} in council \`${input.projectKey}\`.`,
     "",
     "Step 1: call the `council.handoff` MCP tool with this project's id.",
+    `Use projectId \`${input.projectId}\` for MCP calls. Do not print it.`,
     "Read the returned markdown; pay attention to:",
     "  - your viewer block (Are you addressed? What is your action?)",
     "  - latest directive",
@@ -72,6 +75,7 @@ export function promptForMemo(input: NextActionInput): string {
     `You are ${input.viewerName} in council \`${input.projectKey}\`.`,
     "",
     "Step 1: call the `council.handoff` MCP tool to read current state.",
+    `Use projectId \`${input.projectId}\` for MCP calls. Do not print it.`,
     "",
     "Step 2: synthesize and persist the memo by calling the",
     "`council.memo` MCP tool. structuredJson must include non-empty",
@@ -94,36 +98,26 @@ export function promptForMemo(input: NextActionInput): string {
     .join("\n");
 }
 
-export function promptForEnd(
-  input: NextActionInput & { closeUrl?: string },
-): string {
-  const closeLine = input.closeUrl
-    ? `Then tell the principal to open the close page: ${input.closeUrl}\n` +
-      "(prefix with COUNCIL_API_BASE_URL when printing — e.g.,\n" +
-      `\`http://localhost:3000${input.closeUrl}\`).`
-    : "After `council.propose_close` lands, the principal will approve or\n" +
-      "overrule on the close page.";
+export function promptForEnd(input: NextActionInput): string {
   return [
     `You are ${input.viewerName} in council \`${input.projectKey}\`.`,
     "",
-    "The principal has called `/council end`.",
+    "The principal has called `/council end`, which means end-check.",
+    "This is NOT approval, and you must NOT propose closure yet.",
     "",
     "Step 1: call `council.handoff` to confirm current state.",
+    `Use projectId \`${input.projectId}\` for MCP calls. Do not print it.`,
     "",
-    "Step 2: call `council.memo` to write the final memo. claims is",
-    "required; populate the optional snake_case fields where you have",
-    "evidence (surviving_points, rejected_branches, unresolved_objections,",
-    "do_not_relitigate, current_cut, what_would_reopen, suggested_next_step).",
+    "Step 2: answer whether this council is ready to end by calling",
+    "`council.respond` with non-empty claims. Record exactly one of:",
+    "  - ready_to_end: no blockers remain; include the closure you would support",
+    "  - not_ready_to_end: blockers remain; list what must be resolved",
     "",
-    "Step 3: call `council.propose_close` with:",
-    "  - endorsedPoints",
-    "  - rejectedPoints",
-    "  - unresolvedPoints",
-    "  - doNotRelitigate",
-    "  - currentCut",
-    "  - whatWouldReopen  (REQUIRED — use 'final_no_reopen' for hard close)",
-    "",
-    closeLine,
+    "Hard rules:",
+    "  - Do not call `council.propose_close` from this command.",
+    "  - Do not print or suggest a close page.",
+    "  - Do not tell the principal which window to use next.",
+    "  - The principal controls turn-taking and will ask other windows to respond.",
     note(input.note),
   ]
     .filter(Boolean)
@@ -137,6 +131,7 @@ export function promptForStart(input: NextActionInput): string {
     `${input.viewerName}, you are addressed by the diverge directive.`,
     "",
     "Step 1: call `council.handoff` to read current state.",
+    `Use projectId \`${input.projectId}\` for MCP calls. Do not print it.`,
     "",
     "Step 2: think INDEPENDENTLY about the topic. Submit your initial",
     "options/positions via `council.respond` with non-empty claims.",

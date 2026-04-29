@@ -25,7 +25,7 @@
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { DB } from "@/lib/db/client";
 import { decision, project } from "@/lib/db/schema";
 import { buildPrincipalWebContext, type PrincipalUser } from "./principal-context";
@@ -74,9 +74,11 @@ export type CloseSubmitResult =
 export async function loadClosePageContext(
   db: DB,
   principal: PrincipalUser,
-  projectId: string,
+  id: string,
 ): Promise<ClosePageContext | null> {
   const ctx = await buildPrincipalWebContext(db, principal);
+  const projectId = await resolveCloseProjectId(db, principal, id);
+  if (!projectId) return null;
 
   const [proj] = await db
     .select()
@@ -152,7 +154,7 @@ export type CloseFormInput = {
 export async function submitClose(
   db: DB,
   principal: PrincipalUser,
-  projectId: string,
+  id: string,
   form: CloseFormInput,
 ): Promise<CloseSubmitResult> {
   const whatWouldReopen = (form.whatWouldReopen ?? "").trim();
@@ -169,6 +171,10 @@ export async function submitClose(
     form.closureType === "overrule" ? "overrule" : "normal";
 
   const ctx = await buildPrincipalWebContext(db, principal);
+  const projectId = await resolveCloseProjectId(db, principal, id);
+  if (!projectId) {
+    return { ok: false, error: "council not found for this principal" };
+  }
 
   // Cross-principal + project-existence check via packHandoff (fails
   // closed by raising — but we wrap and return a structured error).
@@ -231,6 +237,31 @@ export async function submitClose(
     memoFile,
     memoFileWarning,
   };
+}
+
+async function resolveCloseProjectId(
+  db: DB,
+  principal: PrincipalUser,
+  id: string,
+): Promise<string | null> {
+  const [proj] = await db
+    .select({ id: project.id })
+    .from(project)
+    .where(and(eq(project.id, id), eq(project.principalUserId, principal.id)))
+    .limit(1);
+  if (proj) return proj.id;
+
+  // Be tolerant of older or incorrect agent output that used a
+  // decision id in the close URL. The route remains `/close/:id`, but
+  // `:id` may now be either a project id or a decision id belonging to
+  // a project owned by this principal.
+  const [byDecision] = await db
+    .select({ projectId: decision.projectId })
+    .from(decision)
+    .innerJoin(project, eq(decision.projectId, project.id))
+    .where(and(eq(decision.id, id), eq(project.principalUserId, principal.id)))
+    .limit(1);
+  return byDecision?.projectId ?? null;
 }
 
 function pickTargetEntry(pack: HandoffPack): string | null {
