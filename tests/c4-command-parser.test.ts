@@ -4,9 +4,10 @@
  * Pins the grammar:
  *   /council                 → status
  *   /council "<topic>"       → start
- *   /council directive "..." → directive
+ *   /council directive ...   → directive
  *   /council respond [note]  → respond
  *   /council memo [note]     → memo
+ *   /council note ...        → note
  *   /council alias <name>    → alias
  *   /council end [note]      → end
  *

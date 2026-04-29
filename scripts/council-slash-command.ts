@@ -109,11 +109,12 @@ const KNOWN_VERBS = new Set([
   "directive",
   "respond",
   "memo",
+  "note",
   "alias",
   "end",
 ]);
 
-function ensureTopicQuoted(args: string): string {
+export function ensureTopicQuoted(args: string): string {
   if (!args) return "";
   // Already quoted (either ASCII " or curly “”).
   if (args.startsWith('"') || args.startsWith("“")) return args;
@@ -324,8 +325,20 @@ function printNextAction(prompt: string): void {
   console.log(NEXT_END);
 }
 
-main().catch((err) => {
-  console.log(
-    `Council error: ${err instanceof Error ? err.message : String(err)}`,
+if (isDirectRun()) {
+  main().catch((err) => {
+    console.log(
+      `Council error: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  });
+}
+
+function isDirectRun(): boolean {
+  const invoked = process.argv[1] ?? "";
+  return (
+    invoked.endsWith("/council-slash-command.ts") ||
+    invoked.endsWith("\\council-slash-command.ts") ||
+    invoked.endsWith("/council-slash-command.js") ||
+    invoked.endsWith("\\council-slash-command.js")
   );
-});
+}

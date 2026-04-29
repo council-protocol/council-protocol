@@ -16,6 +16,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { claudeCommandFile } from "../scripts/command-templates";
+import { ensureTopicQuoted } from "../scripts/council-slash-command";
 
 describe("C4 print — Claude Code council.md", () => {
   const file = claudeCommandFile();
@@ -28,6 +29,7 @@ describe("C4 print — Claude Code council.md", () => {
     expect(file.content).toContain("description:");
     expect(file.content).toContain("argument-hint:");
     expect(file.content).toContain("allowed-tools:");
+    expect(file.content).toContain("note ...");
   });
 
   it("delegates HTTP mechanics to the helper and does not require jq/curl in the command template", () => {
@@ -51,6 +53,26 @@ describe("C4 print — Claude Code council.md", () => {
   it("the !`...` bash block contains no inner backticks (regression: literal backticks close the block in Claude Code's slash-command parser, breaking the entire command)", () => {
     const bash = extractBashBlock(file.content);
     expect(bash).not.toContain("`");
+  });
+});
+
+describe("C4 helper — topic quoting heuristic", () => {
+  it("re-quotes bare topic text so /council topic starts a council", () => {
+    expect(ensureTopicQuoted("default rate limit policy")).toBe(
+      '"default rate limit policy"',
+    );
+  });
+
+  it("does not quote known verb tails", () => {
+    expect(ensureTopicQuoted("directive converge on option B")).toBe(
+      "directive converge on option B",
+    );
+    expect(ensureTopicQuoted("note this constraint should be visible")).toBe(
+      "note this constraint should be visible",
+    );
+    expect(ensureTopicQuoted("end final rationale")).toBe(
+      "end final rationale",
+    );
   });
 });
 

@@ -131,7 +131,7 @@ export function claudeCommandFile(): { path: string; content: string } {
   const front = [
     "---",
     `description: ${CLAUDE_DESCRIPTION}`,
-    'argument-hint: \'"<topic>" | respond | directive "..." | memo | alias <name> | end\'',
+    'argument-hint: \'"<topic>" | respond | directive ... | note ... | memo | alias <name> | end\'',
     "allowed-tools: Bash(pnpm:*)",
     "---",
     "",
