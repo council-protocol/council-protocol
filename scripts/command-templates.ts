@@ -130,9 +130,10 @@ export function claudeCommandFile(): { path: string; content: string } {
 // and triggers the body. Once verified, the same body template
 // becomes the real `/council` command.
 
-const CODEX_PLUGIN_RELATIVE_DIR = ".codex/plugins/council-commands/commands";
+const CODEX_PLUGIN_RELATIVE_DIR =
+  ".codex/plugins/cache/hui-local/council-commands/commands";
 const CODEX_PLUGIN_MANIFEST_PATH =
-  "~/.codex/plugins/council-commands/.codex-plugin/plugin.json";
+  "~/.codex/plugins/cache/hui-local/council-commands/.codex-plugin/plugin.json";
 
 export function codexPluginManifestFile(): { path: string; content: string } {
   return {
