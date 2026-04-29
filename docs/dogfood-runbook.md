@@ -47,17 +47,46 @@ psql council -c "
 
 ## 2. Install the slash commands
 
-```bash
-# Claude Code
-pnpm council:print-claude-commands > ~/.claude/commands/council.md
+The print scripts emit one or more files in this on-disk-block format:
 
-# Codex CLI (real + spike)
-pnpm council:print-codex-commands
+```text
+=== FILE: ~/.claude/commands/council.md
+---
+description: ...
+---
+...body...
+=== END FILE
 ```
 
-The Claude file is a single `.md`; Codex needs the plugin directory
-to exist (`~/.codex/plugins/council-commands/commands/`). The print
-script writes both spike + real files to that path.
+Pipe the output through this awk extractor to write each block to its
+target path (it expands `~` to `$HOME` and creates parent dirs):
+
+```bash
+# Claude Code
+mkdir -p ~/.claude/commands
+pnpm council:print-claude-commands | awk -v H="$HOME" '
+  /^=== FILE: /  { path = substr($0, 11); sub(/^~/, H, path); next }
+  /^=== END FILE$/ { path = ""; next }
+  path           { print > path }
+'
+
+# Codex CLI (writes both the real /council file and a /council-test
+# spike that proves Codex picks up the plugin path)
+mkdir -p ~/.codex/plugins/council-commands/commands
+pnpm council:print-codex-commands | awk -v H="$HOME" '
+  /^=== FILE: /  { path = substr($0, 11); sub(/^~/, H, path); next }
+  /^=== END FILE$/ { path = ""; next }
+  path           { print > path }
+'
+```
+
+Restart each agent CLI so the new command files are picked up.
+
+For Codex, run `/council-test` first; if it does not print
+"Codex council-test command file loaded successfully", do **not** use
+`/council` — the plugin path assumption is wrong and the real command
+will fail silently. (See `scripts/print-codex-commands.ts` for the
+recovery procedure.)
 
 ## 3. Boot the local API server
 

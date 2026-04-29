@@ -15,9 +15,16 @@
  * NOT auto-write into the user's home dir from this script — that
  * would be a sneaky side-effect for a "print" command.
  *
- * Install one-liner (bash):
- *   pnpm exec tsx scripts/print-claude-commands.ts | \\
- *     awk '/^=== FILE: /{f=substr($0,10); next} /^=== END FILE$/{f=""; next} f{print > f}'
+ * Install one-liner (bash) — pre-creates the parent dir, expands `~`
+ * to $HOME, and offsets past the "=== FILE: " prefix (11 chars, not
+ * 10 — there's a space after the colon):
+ *
+ *   mkdir -p ~/.claude/commands
+ *   pnpm exec tsx scripts/print-claude-commands.ts | awk -v H="$HOME" '
+ *     /^=== FILE: /  { path = substr($0, 11); sub(/^~/, H, path); next }
+ *     /^=== END FILE$/ { path = ""; next }
+ *     path           { print > path }
+ *   '
  */
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
