@@ -34,13 +34,6 @@ type HandlerResponse =
       nextActionPrompt: string;
     }
   | { ok: true; kind: "alias_set"; windowId: string; alias: string }
-  | {
-      ok: true;
-      kind: "ended";
-      projectKey: string;
-      nextActionPrompt: string;
-      closeUrl: string;
-    }
   | { ok: false; error: string; hint?: string }
   | { error: string; hint?: string; message?: string };
 
@@ -73,7 +66,15 @@ async function main(): Promise<void> {
   )!;
   const windowId = resolveWindowId();
   const alias = windowId ? readAlias(stateDir, windowId) : "";
-  const command = `/council ${args.commandArgs}`.trim();
+  // Codex strips the outer quotes from $ARGUMENTS before bash sees
+  // them. The bridge's parser uses a leading double-quote as the
+  // signal for "this is a /council \"<topic>\" start form" — without
+  // the quote it treats the first token as a subcommand verb and
+  // returns "unknown subcommand". Heuristic: if the args aren't empty,
+  // aren't already quoted, and don't begin with a known verb, treat
+  // them as a topic and re-quote.
+  const reQuoted = ensureTopicQuoted(args.commandArgs);
+  const command = `/council ${reQuoted}`.trim();
   const response = await postCommand(baseUrl, {
     command,
     windowId,
@@ -82,6 +83,32 @@ async function main(): Promise<void> {
     email,
   });
   printResponse(response, baseUrl);
+}
+
+/**
+ * Verbs the bridge's command parser recognises. If the first token
+ * of $ARGUMENTS matches one of these we leave the args alone; if it
+ * doesn't (and the args aren't already quoted), the args are a topic
+ * and we re-add the outer quotes Codex stripped.
+ */
+const KNOWN_VERBS = new Set([
+  "directive",
+  "respond",
+  "memo",
+  "alias",
+  "end",
+]);
+
+function ensureTopicQuoted(args: string): string {
+  if (!args) return "";
+  // Already quoted (either ASCII " or curly “”).
+  if (args.startsWith('"') || args.startsWith("“")) return args;
+  const firstToken = args.split(/\s+/, 1)[0] ?? "";
+  if (KNOWN_VERBS.has(firstToken)) return args;
+  // Looks like a topic — wrap. Escape any embedded ASCII quotes so the
+  // bridge's quote-matcher doesn't terminate early.
+  const escaped = args.replace(/"/g, '\\"');
+  return `"${escaped}"`;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -257,12 +284,6 @@ function printResponse(response: HandlerResponse, baseUrl: string): void {
       case "agent_action":
         printNextAction(response.nextActionPrompt);
         return;
-      case "ended":
-        printNextAction(response.nextActionPrompt);
-        console.log(
-          `Close page: ${absoluteCloseUrl(baseUrl, response.closeUrl)}`,
-        );
-        return;
     }
   }
   const message =
@@ -281,10 +302,6 @@ function printNextAction(prompt: string): void {
   console.log(NEXT_BEGIN);
   console.log(prompt);
   console.log(NEXT_END);
-}
-
-function absoluteCloseUrl(baseUrl: string, closeUrl: string): string {
-  return new URL(closeUrl, baseUrl).toString();
 }
 
 main().catch((err) => {
