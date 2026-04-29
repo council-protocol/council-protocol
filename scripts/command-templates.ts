@@ -65,7 +65,7 @@ if [ -n "$WINDOW_ID" ] && [ -f "$STATE_DIR/aliases.json" ]; then
 fi
 
 if [ -z "$EMAIL" ]; then
-  echo '{"ok":false,"error":"COUNCIL_PRINCIPAL_EMAIL not set; run \`council config principal-email\` or set the env var"}'
+  echo '{"ok":false,"error":"COUNCIL_PRINCIPAL_EMAIL not set; export it or write ~/.council/principal-email"}'
   exit 0
 fi
 

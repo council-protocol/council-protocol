@@ -52,6 +52,11 @@ describe("C4 print — Claude Code council.md", () => {
     expect(file.content).toContain("$STATE_DIR/api-base-url");
     expect(file.content).toContain("$STATE_DIR/aliases.json");
   });
+
+  it("the !`...` bash block contains no inner backticks (regression: literal backticks close the block in Claude Code's slash-command parser, breaking the entire command)", () => {
+    const bash = extractBashBlock(file.content);
+    expect(bash).not.toContain("`");
+  });
 });
 
 describe("C4 print — Codex council.md (real)", () => {
@@ -71,6 +76,11 @@ describe("C4 print — Codex council.md (real)", () => {
   it("uses the same /api/command bridge as Claude", () => {
     expect(file.content).toContain("/api/command");
     expect(file.content).toContain("X-COUNCIL-Principal-Email");
+  });
+
+  it("the !`...` bash block contains no inner backticks", () => {
+    const bash = extractBashBlock(file.content);
+    expect(bash).not.toContain("`");
   });
 });
 
@@ -98,3 +108,27 @@ describe("C4 print — Codex council-test.md (spike)", () => {
     expect(file.content).toContain("DO NOT install the real commands");
   });
 });
+
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Extract the bash content between the `!\`` opener and its matching
+ * `\`` closer. Claude Code's slash-command parser uses backticks to
+ * delimit the bash block — any literal backtick inside the block ends
+ * it prematurely, which truncates the bash command and breaks the
+ * whole slash command. Tests use this to assert "no inner backticks".
+ */
+function extractBashBlock(content: string): string {
+  const open = content.indexOf("!`");
+  if (open < 0) throw new Error("no !` opener found in slash-command body");
+  const start = open + 2;
+  // Closer is a backtick that sits on its own line (the template
+  // emits the closing backtick after a newline).
+  const closeIdx = content.indexOf("\n`", start);
+  if (closeIdx < 0) {
+    throw new Error("no closing backtick after !` opener");
+  }
+  return content.slice(start, closeIdx);
+}
