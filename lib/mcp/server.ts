@@ -1,0 +1,231 @@
+/**
+ * Council MCP server (C2).
+ *
+ * Public namespace: `council.*`
+ * Tools registered (5, exactly):
+ *   council.handoff
+ *   council.respond
+ *   council.challenge
+ *   council.revise
+ *   council.propose_close
+ *
+ * Principal-only operations (directive, approve, overrule) are NOT
+ * exposed as MCP tools per spec §7. They flow through the local HTTP
+ * bridge (`/api/command`, C4) and the close page (`/close/:id`, C5).
+ *
+ * No `ku.*` aliases. The MVP ships a clean Council surface; KU
+ * vocabulary is internal-only.
+ */
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { DB } from "@/lib/db/client";
+import type { CouncilAuthContext } from "./auth";
+import { resolveAuthFromEnv } from "./auth";
+import { toMcpErrorResult } from "./errors";
+
+import {
+  packHandoff,
+  handoffInputShape,
+  type HandoffPack,
+} from "./tools/handoff";
+import { respond, respondInputShape } from "./tools/respond";
+import { challenge, challengeInputShape } from "./tools/challenge";
+import { revise, reviseInputShape } from "./tools/revise";
+import {
+  proposeClose,
+  proposeCloseInputShape,
+} from "./tools/propose_close";
+
+export const SERVER_NAME = "council";
+export const SERVER_VERSION = "0.1.0";
+
+export type BuildServerOptions = {
+  db: DB;
+  /**
+   * Optional override for the auth context. Tests use this to inject
+   * a fixed `(user, agent)` instead of resolving via env. Production
+   * callers omit it — `scripts/council-mcp.ts` resolves from env.
+   */
+  authContext?: CouncilAuthContext;
+};
+
+/** Public list of every tool name this server registers. Tests use
+ *  this to assert the surface shape (no `ku.*`, no principal-only). */
+export const PUBLIC_TOOL_NAMES = [
+  "council.handoff",
+  "council.respond",
+  "council.challenge",
+  "council.revise",
+  "council.propose_close",
+] as const;
+
+export async function buildCouncilMcpServer(
+  opts: BuildServerOptions,
+): Promise<McpServer> {
+  const ctx: CouncilAuthContext =
+    opts.authContext ?? (await resolveAuthFromEnv(opts.db));
+
+  const server = new McpServer(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { capabilities: { tools: {} } },
+  );
+
+  registerHandoff(server, opts.db, ctx);
+  registerRespond(server, opts.db, ctx);
+  registerChallenge(server, opts.db, ctx);
+  registerRevise(server, opts.db, ctx);
+  registerProposeClose(server, opts.db, ctx);
+
+  return server;
+}
+
+// ---------------------------------------------------------------------------
+// Wrappers
+// ---------------------------------------------------------------------------
+
+const READ_ONLY_ANNOTATIONS = {
+  readOnlyHint: true,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
+const WRITE_ANNOTATIONS = {
+  readOnlyHint: false,
+  idempotentHint: false,
+  destructiveHint: false,
+  openWorldHint: false,
+} as const;
+
+function withMcpErrorHandling<T extends unknown[], R extends object>(
+  handler: (...args: T) => Promise<R>,
+) {
+  return async (...args: T) => {
+    try {
+      return await handler(...args);
+    } catch (err) {
+      return toMcpErrorResult(err);
+    }
+  };
+}
+
+type ToolSuccessResult = {
+  content: Array<{ type: "text"; text: string }>;
+  structuredContent: Record<string, unknown>;
+};
+
+function jsonToolResult<T extends Record<string, unknown>>(
+  payload: T,
+): ToolSuccessResult {
+  return {
+    content: [{ type: "text" as const, text: JSON.stringify(payload) }],
+    structuredContent: payload,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Tool registrations
+// ---------------------------------------------------------------------------
+
+function registerHandoff(
+  server: McpServer,
+  db: DB,
+  ctx: CouncilAuthContext,
+): void {
+  server.registerTool(
+    "council.handoff",
+    {
+      title: "Read project state for the next agent",
+      description:
+        "Return a state-organized projection of the council: state-source flag (principal_approved | agent_provisional | none), endorsed/rejected/unresolved points, do_not_relitigate, current_cut, what_would_reopen, plus raw entries[] and decisions[] for downstream selection. Cross-principal projectId returns not_found. Inputs: projectId (UUID); purpose ∈ {review, revise, respond, resume, audit, close}, default 'respond'.",
+      inputSchema: handoffInputShape,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withMcpErrorHandling(async (args: Record<string, unknown>) => {
+      const out: HandoffPack = await packHandoff(db, ctx, args);
+      return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
+    }),
+  );
+}
+
+function registerRespond(
+  server: McpServer,
+  db: DB,
+  ctx: CouncilAuthContext,
+): void {
+  server.registerTool(
+    "council.respond",
+    {
+      title: "Current agent contributes a draft to the active council",
+      description:
+        "Append a kind='draft' entry to a project you own. structuredJson MUST carry non-empty `claims` (1+ atomic statements the agent stands behind). Optional fields: bodySummary, parentEntryId, refs, structuredJson.options/preferred_option/agrees_with_entry_ids/phase. actor_id / actor_kind are SERVER-RESOLVED from auth context. Cross-project parent/refs return invalid_input. Returns { entry: EntryRow }.",
+      inputSchema: respondInputShape,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    withMcpErrorHandling(async (args: Record<string, unknown>) => {
+      const out = await respond(db, ctx, args);
+      return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
+    }),
+  );
+}
+
+function registerChallenge(
+  server: McpServer,
+  db: DB,
+  ctx: CouncilAuthContext,
+): void {
+  server.registerTool(
+    "council.challenge",
+    {
+      title: "Current agent files a structured objection",
+      description:
+        "Append a kind='review' entry. targetEntryId (top-level) names the primary entry under review. structuredJson.challenges MUST be a non-empty array; each challenge has target_entry_id (UUID, same project), severity ∈ {blocker, medium, nit}, text (non-empty). structuredJson.agreement is optional ∈ {agree, partial, disagree, abstain}. Free-form objections without target_entry_id are rejected. Returns { entry: EntryRow }.",
+      inputSchema: challengeInputShape,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    withMcpErrorHandling(async (args: Record<string, unknown>) => {
+      const out = await challenge(db, ctx, args);
+      return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
+    }),
+  );
+}
+
+function registerRevise(
+  server: McpServer,
+  db: DB,
+  ctx: CouncilAuthContext,
+): void {
+  server.registerTool(
+    "council.revise",
+    {
+      title: "Current agent revises in response to challenges",
+      description:
+        "Append a kind='revision' entry. parentEntryId names the original draft. structuredJson MUST carry non-empty `claims` AND non-empty `resolves_entry_ids` (the review entries this revision intends to resolve, all in the same project). Optional: chosen_option, rejected_options, phase. Returns { entry: EntryRow }.",
+      inputSchema: reviseInputShape,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    withMcpErrorHandling(async (args: Record<string, unknown>) => {
+      const out = await revise(db, ctx, args);
+      return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
+    }),
+  );
+}
+
+function registerProposeClose(
+  server: McpServer,
+  db: DB,
+  ctx: CouncilAuthContext,
+): void {
+  server.registerTool(
+    "council.propose_close",
+    {
+      title: "Current agent proposes a closure",
+      description:
+        "Write an agent_provisional decision. whatWouldReopen is REQUIRED (use 'final_no_reopen' for principal-final). Optional: targetEntryId (typically the canonical memo entry), endorsedPoints, rejectedPoints, unresolvedPoints, doNotRelitigate, currentCut, rationale. closure_type is NOT accepted on this path — the principal sets it when approving via the close page. Returns { decision: DecisionRow }.",
+      inputSchema: proposeCloseInputShape,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    withMcpErrorHandling(async (args: Record<string, unknown>) => {
+      const out = await proposeClose(db, ctx, args);
+      return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
+    }),
+  );
+}
