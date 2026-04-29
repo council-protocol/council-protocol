@@ -80,10 +80,12 @@ The helper prints clean markdown or a next-action block:
   into the ledger:
     - principal's substantive turns →
       \`structuredJson.note_type='principal_context'\`,
-      called BEFORE continuing your reply
-    - your own substantive replies →
-      \`structuredJson.note_type='agent_utterance'\`,
-      called AFTER sending the reply
+      called as the FIRST thing in your turn (before your reply text)
+    - your own substantive reply → a SECOND \`council.note\` with
+      \`structuredJson.note_type='agent_utterance'\` whose body
+      summarises what you are about to say, called BEFORE you
+      actually send the reply (once your turn ends you cannot call
+      tools anymore, so all mirroring must happen pre-reply)
   Include \`speaker_alias\` (alias / 'principal' / agent label) and
   optionally \`relevance: 'context' | 'decision_relevant'\`. Skip
   notes for trivial turns ("ok", "continue", "yes that one") and

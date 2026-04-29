@@ -51,18 +51,20 @@ resolves it from `~/.council/current-project`.
 ## Hard rules
 
 - **Council active = agent on-record.** While a council is active,
-  call `council.note` for **both directions** of the conversation:
+  call `council.note` BEFORE you send your final reply, for both
+  directions of the conversation. (After the final reply your turn
+  is over and you can no longer call tools — so all mirroring must
+  happen before the user sees your text.)
   - When the principal says something substantive in your window
     (a new constraint, a correction, an observation that should
-    shape the discussion), record it as
-    `structuredJson.note_type='principal_context'` BEFORE continuing
-    your reply.
-  - When you give a substantive reply (an explanation, a clarification,
-    a hypothesis you're considering), record it as
-    `structuredJson.note_type='agent_utterance'` after sending the
-    reply. The other window can only see what's in the ledger; this
-    mirror is what stops the principal from having to repeat
-    themselves to each agent.
+    shape the discussion), call `council.note` first with
+    `structuredJson.note_type='principal_context'`, recording what
+    they said.
+  - Then, before sending your reply, call `council.note` again with
+    `structuredJson.note_type='agent_utterance'` and a body summarising
+    what you are about to say. Then send the reply. The other window
+    can only see what's in the ledger; this pre-reply mirror is what
+    stops the principal from having to repeat themselves.
   - Skip notes for trivial turns ("ok", "continue", "yes that one")
     and for tool-call mechanics. Notes are a meeting transcript, not
     a chat log.

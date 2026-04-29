@@ -1,1 +1,11 @@
-ALTER TYPE "public"."entry_kind" ADD VALUE 'note';
+-- Postgres caveat: ALTER TYPE ... ADD VALUE cannot run inside the
+-- transaction drizzle-kit wraps each migration in. To apply this on
+-- a fresh DB, run the statement directly via psql:
+--
+--   psql "$DATABASE_URL" -c "ALTER TYPE entry_kind ADD VALUE IF NOT EXISTS 'note'"
+--
+-- Drizzle records this file as applied via _journal.json so the
+-- next migrate doesn't try to re-run it. The IF NOT EXISTS guard
+-- below is for the case where the value was already added manually
+-- (it's a no-op when present, instead of erroring).
+ALTER TYPE "public"."entry_kind" ADD VALUE IF NOT EXISTS 'note';

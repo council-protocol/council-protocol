@@ -291,11 +291,15 @@ Behavior:
 - `/council note "X is the key constraint"` (principal types this in
   any agent window) writes a `kind='note'` entry directly with
   `actor_kind='principal'` and `note_type='principal_context'`
-- agents call `council.note` via MCP for two cases:
-  - mirroring the principal's substantive input
-    (`note_type='principal_context'`) BEFORE replying
-  - mirroring their own substantive reply
-    (`note_type='agent_utterance'`) AFTER replying
+- agents call `council.note` via MCP. ALL mirroring happens BEFORE
+  the final reply, because once an agent ends its turn it can no
+  longer call tools. For each substantive turn, the agent may call
+  `council.note` twice in sequence:
+  - FIRST with `note_type='principal_context'`, recording what the
+    principal just said
+  - THEN with `note_type='agent_utterance'` and a body summarising
+    what the agent is about to reply
+  - then the agent sends the reply itself
 - body is required; claims are NOT — notes are intentionally lighter
   than respond
 - handoff renders the latest 5 notes in a "Recent context" section,

@@ -54,7 +54,10 @@ import {
   expectStringOptional,
   expectStructuredJson,
   expectUuidArray,
+  expectEnum,
 } from "../validate";
+
+const NOTE_TYPES = ["principal_context", "agent_utterance"] as const;
 
 export const noteInputShape = {
   projectId: z.unknown().optional(),
@@ -93,12 +96,40 @@ export async function note(
   const model = expectStringOptional(args.model, "model");
   const inputHash = expectStringOptional(args.inputHash, "inputHash");
 
+  // Required: note_type ∈ {principal_context, agent_utterance}.
+  // Without this, handoff render can't tag the line and the operator
+  // sees an unlabeled entry — defeats the cross-window-context point.
+  const rawNoteType = structured["note_type"];
+  if (rawNoteType === undefined) {
+    throw invalidInput(
+      "structuredJson.note_type is required: 'principal_context' (mirroring the principal's substantive turn) or 'agent_utterance' (mirroring your own substantive reply BEFORE you send it)",
+    );
+  }
+  const noteType = expectEnum(rawNoteType, NOTE_TYPES, "structuredJson.note_type");
+
+  // Auto-fill speaker_alias from auth context when the agent forgets.
+  // The delegate path always has a label (claude-code, codex-cli, or
+  // a custom agent identity); falling back to that beats rendering
+  // "(?)" in the Recent context section.
+  const rawSpeaker = structured["speaker_alias"];
+  const speakerAlias =
+    typeof rawSpeaker === "string" && rawSpeaker.trim()
+      ? rawSpeaker.trim()
+      : (ctx.delegateAgent?.label ?? "agent");
+
+  const enrichedStructured: Record<string, unknown> = {
+    ...structured,
+    note_type: noteType,
+    speaker_alias: speakerAlias,
+    context_share: true,
+  };
+
   const submitArgs: SubmitEntryArgs = {
     projectId,
     kind: "note",
     body,
     bodySummary,
-    structuredJson: structured,
+    structuredJson: enrichedStructured,
     refs,
     model,
     inputHash,

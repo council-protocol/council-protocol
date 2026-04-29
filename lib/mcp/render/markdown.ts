@@ -154,22 +154,7 @@ export function renderHandoffMarkdown(p: MarkdownPack): string {
     );
     lines.push("");
     for (const e of p.recentNotes) {
-      const sj = e.structuredJson as Record<string, unknown> | null;
-      const speaker =
-        typeof sj?.["speaker_alias"] === "string" && sj["speaker_alias"]
-          ? (sj["speaker_alias"] as string)
-          : typeof sj?.["speaker"] === "string" && sj["speaker"]
-            ? (sj["speaker"] as string)
-            : "?";
-      const noteType =
-        typeof sj?.["note_type"] === "string" ? sj["note_type"] : null;
-      const tag =
-        noteType === "principal_context"
-          ? "[principal]"
-          : noteType === "agent_utterance"
-            ? "[agent]"
-            : "";
-      lines.push(`- ${tag ? tag + " " : ""}(${speaker}) ${e.body}`);
+      lines.push(formatNoteLine(e));
     }
     lines.push("");
   }
@@ -204,6 +189,45 @@ export function renderHandoffMarkdown(p: MarkdownPack): string {
 // ---------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * One Recent-context line per note. Prefer body_summary if the
+ * agent supplied one; otherwise truncate the body so a long mirrored
+ * reply doesn't blow up the handoff. The full body is still in the
+ * ledger row for any tool that wants the unabridged text.
+ */
+const NOTE_BODY_RENDER_BUDGET = 400;
+
+function formatNoteLine(e: EntryRow): string {
+  const sj = e.structuredJson as Record<string, unknown> | null;
+  const speaker =
+    typeof sj?.["speaker_alias"] === "string" && sj["speaker_alias"]
+      ? (sj["speaker_alias"] as string)
+      : typeof sj?.["speaker"] === "string" && sj["speaker"]
+        ? (sj["speaker"] as string)
+        : "?";
+  const noteType =
+    typeof sj?.["note_type"] === "string" ? sj["note_type"] : null;
+  const tag =
+    noteType === "principal_context"
+      ? "[principal]"
+      : noteType === "agent_utterance"
+        ? "[agent]"
+        : "";
+
+  const summary = e.bodySummary?.trim();
+  let text: string;
+  if (summary) {
+    text = summary;
+  } else {
+    const body = e.body.replace(/\s+/g, " ").trim();
+    text =
+      body.length > NOTE_BODY_RENDER_BUDGET
+        ? body.slice(0, NOTE_BODY_RENDER_BUDGET).trimEnd() + "…"
+        : body;
+  }
+  return `- ${tag ? tag + " " : ""}(${speaker}) ${text}`;
+}
 
 function describeViewer(v: ViewerForRender): string {
   if (v.alias) return `**${v.alias}** (${v.agentLabel ?? "?"})`;

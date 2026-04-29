@@ -188,14 +188,16 @@ export async function packHandoff(
   );
 
   // Recent context notes — empty post-closure (compaction §9.1);
-  // otherwise the newest 5 kind='note' entries. These are surfaced
-  // in their own markdown section so cross-window context-shares
-  // (council.note + /council note) don't get lost in must-read
-  // heuristics.
+  // otherwise ALL kind='note' entries newest-first. During an active
+  // council the other window must be able to see the full meeting
+  // transcript, not just the last few lines — that's the dogfood
+  // requirement that drove this section in the first place. The
+  // markdown render handles per-line length budget; we don't slice
+  // count here.
   const recentNotes: HandoffEntry[] =
     stateSource === "principal_approved"
       ? []
-      : entries.filter((e) => e.kind === "note").slice(0, 5);
+      : entries.filter((e) => e.kind === "note");
 
   // Active decision = principal_approved when present, else latest
   // agent_provisional. Used by render's "Pending closure proposal"

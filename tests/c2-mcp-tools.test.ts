@@ -928,7 +928,7 @@ describe("council.memo", () => {
 // ---------------------------------------------------------------------------
 
 describe("council.note", () => {
-  it("writes a note entry without requiring claims", async () => {
+  it("writes a note entry without requiring claims; auto-fills speaker_alias from the calling agent label", async () => {
     const s = await seed();
     const { client, close } = await bootClient(s);
     try {
@@ -938,8 +938,8 @@ describe("council.note", () => {
           projectId: s.projectId,
           body: "principal raised: X is the key constraint.",
           structuredJson: {
-            context_share: true,
-            speaker: "principal",
+            note_type: "principal_context",
+            // intentionally omitted speaker_alias to exercise auto-fill
           },
         },
       });
@@ -952,12 +952,53 @@ describe("council.note", () => {
       };
       expect(entry.kind).toBe("note");
       expect(entry.body).toContain("X is the key constraint");
+      expect(entry.structuredJson["note_type"]).toBe("principal_context");
+      // Auto-filled from ctx.delegateAgent.label.
+      expect(entry.structuredJson["speaker_alias"]).toBe(s.agent.label);
       expect(entry.structuredJson["context_share"]).toBe(true);
-      expect(entry.structuredJson["speaker"]).toBe("principal");
       // Notes are NOT state-changing — claims must NOT be required.
-      // Confirm by reading back: structuredJson has no auto-injected
-      // claims field.
       expect(entry.structuredJson).not.toHaveProperty("claims");
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects missing note_type", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.note",
+        arguments: {
+          projectId: s.projectId,
+          body: "no note_type here",
+          structuredJson: {},
+        },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+      expect(sc.message as string).toMatch(/note_type/);
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects unknown note_type", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.note",
+        arguments: {
+          projectId: s.projectId,
+          body: "bogus type",
+          structuredJson: { note_type: "agent_thought" },
+        },
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
     } finally {
       await close();
     }
@@ -994,6 +1035,7 @@ describe("council.note", () => {
         arguments: {
           projectId: s.projectId,
           body: "ledger should never grow a decision from a note",
+          structuredJson: { note_type: "agent_utterance" },
         },
       });
 
@@ -1002,6 +1044,69 @@ describe("council.note", () => {
         .from(schema.decision)
         .where(eq(schema.decision.projectId, s.projectId));
       expect(after).toHaveLength(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it("active-council handoff renders ALL notes (not just the last 5) and truncates long bodies in the line render", async () => {
+    const s = await seed();
+    const { client, close } = await bootClient(s);
+    try {
+      // Seed 7 notes so we exceed the old 5-cap; assert all 7 land
+      // in recentNotes and the markdown surfaces them all.
+      for (let i = 0; i < 7; i++) {
+        await client.callTool({
+          name: "council.note",
+          arguments: {
+            projectId: s.projectId,
+            body: `note ${i}`,
+            structuredJson: {
+              note_type: "principal_context",
+              speaker_alias: "principal",
+            },
+          },
+        });
+      }
+
+      // One long note — render truncates the line, body stays in row.
+      const longBody = "X ".repeat(500); // ~1000 chars
+      await client.callTool({
+        name: "council.note",
+        arguments: {
+          projectId: s.projectId,
+          body: longBody,
+          structuredJson: {
+            note_type: "agent_utterance",
+            speaker_alias: "claude-code",
+          },
+        },
+      });
+
+      const handoff = await client.callTool({
+        name: "council.handoff",
+        arguments: { projectId: s.projectId },
+      });
+      const sc = structuredOf(handoff);
+      const recentNotes = sc.recentNotes as Array<{ body: string }>;
+      expect(recentNotes).toHaveLength(8);
+      // Full body present in the structured row.
+      const longRow = recentNotes[0]!;
+      expect(longRow.body.length).toBeGreaterThan(500);
+
+      const md = (
+        handoff as { content: Array<{ type: string; text: string }> }
+      ).content.find((c) => c.type === "text")?.text ?? "";
+      // All 7 short notes are present.
+      for (let i = 0; i < 7; i++) {
+        expect(md).toContain(`note ${i}`);
+      }
+      // Long note is truncated with ellipsis in the markdown render.
+      expect(md).toContain("…");
+      const longLineMatch = md.match(/\[agent\][^\n]*X X X[^\n]*…/);
+      expect(longLineMatch).not.toBeNull();
+      // And the rendered line is well under the raw body length.
+      expect(longLineMatch![0].length).toBeLessThan(longBody.length);
     } finally {
       await close();
     }
