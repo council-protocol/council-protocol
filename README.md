@@ -118,22 +118,26 @@ Fresh agent:
   # Sees what survived without reading the transcript.
 ```
 
-During an active council, agents mirror substantive discussion into
-`council.note` before replying, so another window can see what happened
-without the principal repeating it. The active handoff shows an
-`On-record mirror` block with the total note count and the latest note
-source, then shows a bounded latest-note window. Full transcript rows
-are available with `purpose='audit'`, but normal handoff stays focused
-enough for agents to read inline.
+During an active council, agents mirror substantive principal context
+into `council.note` before replying, so another window can see what
+happened without the principal repeating it. Agent replies are recorded
+once: a `council.respond` / `challenge` / `revise` / `memo` /
+`propose_close` entry is already on-record, and `agent_utterance` notes
+are only for substantive replies that do not write another structured
+entry. The active handoff shows an `On-record mirror` block with the
+total note count and the latest note source, then shows a bounded
+latest-note window. Full transcript rows are available with
+`purpose='audit'`, but normal handoff stays focused enough for agents
+to read inline.
 
 ## Known Limits In Alpha
 
 - **On-record mirroring is agent discipline, not a hard protocol
   guarantee.** Council provides `council.note` and prompts agents to
-  mirror substantive turns before replying. If an agent forgets, the
-  other window will not see that turn until someone records it; the
-  active handoff's note count / latest-note line is the current
-  heartbeat for detecting that degradation.
+  mirror substantive principal context before replying. If an agent
+  forgets, the other window will not see that turn until someone
+  records it; the active handoff's note count / latest-note line is
+  the current heartbeat for detecting that degradation.
 - **The memo file has no browser or CLI index yet.** Closure writes a
   local memo under `~/.council/sessions/<project-key>/memo.md` and
   `/council end` prints that path, but the alpha does not provide a

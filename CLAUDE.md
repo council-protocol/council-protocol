@@ -40,12 +40,13 @@ asking for a UUID, or shelling out.
   note, use `council.respond` instead.
 - `council.memo` — append a `kind='memo'` snapshot. Never creates or
   mutates a decision row.
-- `council.note` — append a `kind='note'` context-share. Mirror both
-  the principal's substantive turns and your own substantive replies
-  through this tool. Body required, claims NOT required. Recommended
-  `structuredJson` fields: `note_type ∈ {principal_context,
-  agent_utterance}`, `speaker_alias`, optional `relevance ∈ {context,
-  decision_relevant}`.
+- `council.note` — append a `kind='note'` context-share. Mirror
+  substantive principal turns through this tool. Use `agent_utterance`
+  only for substantive agent replies that are not already persisted as
+  `respond` / `challenge` / `revise` / `memo` / `propose_close`.
+  Body required, claims NOT required. Recommended `structuredJson`
+  fields: `note_type ∈ {principal_context, agent_utterance}`,
+  `speaker_alias`, optional `relevance ∈ {context, decision_relevant}`.
 - `council.propose_close` — agent-side proposal only. Writes
   `agent_provisional`; never `principal_approved`.
 
@@ -64,16 +65,19 @@ during the turn that invoked `/council`.
   performs and for principal-instructed file edits — not for parsing
   your own tool output. (Disqualifying-feel rule per spec §12.)
 - **Council active = agent on-record.** While a council is active,
-  call `council.note` BEFORE you send your final reply, for both
-  directions of the conversation. (After the final reply your turn is
-  over and you cannot call tools — so all mirroring must happen
-  before the user sees your text.)
+  record substantive turns before you send your final reply. (After
+  the final reply your turn is over and you cannot call tools — so
+  any mirroring must happen before the user sees your text.)
   - When the principal communicates substantive content, call
     `council.note` first with `note_type='principal_context'`,
     recording what they said.
-  - Then, before sending your reply, call `council.note` again with
-    `note_type='agent_utterance'` and a body that summarises what you
-    are about to say. Then send the reply.
+  - If this turn will call `council.respond`, `council.challenge`,
+    `council.revise`, `council.memo`, or `council.propose_close`,
+    that structured entry is your on-record reply. Do NOT also write
+    an `agent_utterance` note for the same content.
+  - Use `council.note` with `note_type='agent_utterance'` only when
+    your final reply is substantive but you are not writing another
+    structured council entry in this turn.
   - Skip notes for trivial turns ("ok", "continue", "yes that one")
     and for tool-call mechanics. Notes are a meeting transcript, not a
     chat log.

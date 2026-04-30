@@ -78,17 +78,19 @@ The helper prints clean markdown or a next-action block:
   above and for principal-instructed file edits — not for
   parsing your own tool output. (Disqualifying-feel rule per spec
   §12: "user looks at MCP tool names in the response".)
-- Council active = on-record. When a council is active, call
-  \`council.note\` to mirror BOTH directions of the conversation
-  into the ledger:
+- Council active = on-record. When a council is active, record
+  substantive turns into the ledger before your final reply:
     - principal's substantive turns →
       \`structuredJson.note_type='principal_context'\`,
       called as the FIRST thing in your turn (before your reply text)
-    - your own substantive reply → a SECOND \`council.note\` with
-      \`structuredJson.note_type='agent_utterance'\` whose body
-      summarises what you are about to say, called BEFORE you
-      actually send the reply (once your turn ends you cannot call
-      tools anymore, so all mirroring must happen pre-reply)
+    - if this turn will call \`council.respond\`,
+      \`council.challenge\`, \`council.revise\`, \`council.memo\`, or
+      \`council.propose_close\`, that structured entry is your
+      on-record reply. Do NOT also write an \`agent_utterance\` note
+      for the same content
+    - use \`note_type='agent_utterance'\` only when your final reply is
+      substantive but you are NOT writing another structured council
+      entry in this turn
   Include \`speaker_alias\` (alias / 'principal' / agent label) and
   optionally \`relevance: 'context' | 'decision_relevant'\`. Skip
   notes for trivial turns ("ok", "continue", "yes that one") and

@@ -15,6 +15,7 @@
  * AGENTS.md guidance Codex relies on instead.
  */
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
 import { claudeCommandFile } from "../scripts/command-templates";
 import { ensureTopicQuoted } from "../scripts/council-slash-command";
 
@@ -56,9 +57,31 @@ describe("C4 print — Claude Code council.md", () => {
     expect(file.content).toContain("call `council.respond` instead");
   });
 
+  it("does not require duplicate agent_utterance notes when a structured entry is written", () => {
+    expect(file.content).toContain("that structured entry is your");
+    expect(file.content).toContain("on-record reply");
+    expect(file.content).toContain("Do NOT also write an `agent_utterance` note");
+    expect(file.content).toContain("only when your final reply is");
+    expect(file.content).not.toContain("mirror BOTH directions");
+  });
+
   it("the !`...` bash block contains no inner backticks (regression: literal backticks close the block in Claude Code's slash-command parser, breaking the entire command)", () => {
     const bash = extractBashBlock(file.content);
     expect(bash).not.toContain("`");
+  });
+});
+
+describe("C4 print — persistent agent guidance", () => {
+  it("keeps CLAUDE.md and AGENTS.md aligned on non-duplicated on-record replies", () => {
+    for (const path of ["CLAUDE.md", "AGENTS.md"]) {
+      const content = readFileSync(path, "utf8");
+      expect(content).toContain("that structured entry is your on-record reply");
+      expect(content).toContain("Do NOT also write");
+      expect(content).toContain("agent_utterance");
+      expect(content).toContain("only when");
+      expect(content).toContain("final reply is substantive");
+      expect(content).not.toContain("for both\n  directions of the conversation");
+    }
   });
 });
 

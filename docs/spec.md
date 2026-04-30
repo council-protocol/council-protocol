@@ -312,15 +312,20 @@ Behavior:
 - `/council note "X is the key constraint"` (principal types this in
   any agent window) writes a `kind='note'` entry directly with
   `actor_kind='principal'` and `note_type='principal_context'`
-- agents call `council.note` via MCP. ALL mirroring happens BEFORE
+- agents call `council.note` via MCP. Any mirroring happens BEFORE
   the final reply, because once an agent ends its turn it can no
-  longer call tools. For each substantive turn, the agent may call
-  `council.note` twice in sequence:
-  - FIRST with `note_type='principal_context'`, recording what the
-    principal just said
-  - THEN with `note_type='agent_utterance'` and a body summarising
-    what the agent is about to reply
-  - then the agent sends the reply itself
+  longer call tools
+- principal context remains mirrored through `council.note`:
+  - FIRST with `note_type='principal_context'`, recording substantive
+    principal input
+- agent output is recorded exactly once:
+  - if the turn calls `council.respond`, `council.challenge`,
+    `council.revise`, `council.memo`, or `council.propose_close`, that
+    structured entry is the agent's on-record reply; do not duplicate
+    it with `note_type='agent_utterance'`
+  - use `note_type='agent_utterance'` only when the agent's final reply
+    is substantive but no other structured council entry is written in
+    that turn
 - body is required; claims are NOT — notes are intentionally lighter
   than respond
 - active handoff always renders an "On-record mirror" heartbeat:
@@ -452,9 +457,12 @@ local command bridge (`/council end`) or the optional close page.
 `council.note` is the agent's context-share path (§5.55). It writes
 `kind=note`, requires only a body, and never mutates decisions.
 Agents are expected (per `AGENTS.md` + slash-command body) to mirror
-both principal substantive turns and their own substantive replies
-through this tool while a council is active, so cross-window
-awareness doesn't depend on the principal repeating themselves.
+substantive principal turns through this tool while a council is active,
+so cross-window awareness doesn't depend on the principal repeating
+themselves. Agent replies should use `note_type='agent_utterance'` only
+when they are not already persisted as a structured entry such as
+`council.respond`, `council.challenge`, `council.revise`,
+`council.memo`, or `council.propose_close`.
 
 `council.revise` is intentionally narrower than "I changed my mind":
 its `resolves_entry_ids` values must point at explicit `review` or
