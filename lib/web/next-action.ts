@@ -38,7 +38,7 @@ export function promptForRespond(input: NextActionInput): string {
     `Use projectId \`${input.projectId}\` for MCP calls. Do not print it.`,
     "Read the returned markdown; pay attention to:",
     "  - your viewer block (Are you addressed? What is your action?)",
-    "  - latest directive",
+    "  - recent directives (latest controls whether you are addressed)",
     "  - open challenges (must read)",
     "  - do_not_relitigate (binding)",
     "",
@@ -98,8 +98,9 @@ export function promptForMemo(input: NextActionInput): string {
     "",
     "Hard rule: `council.memo` is NOT closure. The substrate enforces",
     "this — memo entries cannot create or mutate any decision row,",
-    "including principal_approved. To propose closure the principal",
-    "must run `/council end`; the principal closes via the close page.",
+    "including principal_approved. To propose closure use",
+    "`council.propose_close`; the principal closes with `/council end`,",
+    "`council.end`, or the close page.",
     note(input.note),
   ]
     .filter(Boolean)

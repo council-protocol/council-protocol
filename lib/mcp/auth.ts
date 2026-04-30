@@ -15,10 +15,12 @@
  *   email set, label unset, user in DB  → actorKind='delegate' with
  *                                          hybrid agent (legacy fallback)
  *
- * Production MCP path NEVER returns actorKind='principal'. Principal
- * writes (directives, approve, overrule) flow through the local HTTP
- * bridge (`/api/command`) and the close page, both of
- * which build a separate principal context outside MCP transport.
+ * Production MCP path NEVER returns actorKind='principal'. Most
+ * principal writes (start/directive, approve/overrule editing) flow
+ * through the local HTTP bridge (`/api/command`) and the close page.
+ * The MCP surface has one narrow bridge, `council.end`, for Codex-like
+ * clients without slash commands; it builds a separate principal
+ * context before writing closure.
  */
 import { eq } from "drizzle-orm";
 import type { DB } from "@/lib/db/client";

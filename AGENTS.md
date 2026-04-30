@@ -49,6 +49,11 @@ rather than guessing or asking for a UUID.
     keep the other window in sync (`context`)
 - `council.propose_close` — agent-side proposal only. Writes
   `agent_provisional`; never `principal_approved`.
+- `council.end` — principal-requested normal closure for clients
+  without slash commands. Call it only when the principal explicitly
+  writes `council end` or `/council end` in the current turn. Do not
+  call it autonomously; agent consensus still uses
+  `council.propose_close`.
 
 For state-changing tools `projectId` may also be omitted; the server
 resolves it from `~/.council/current-project`.
@@ -89,8 +94,9 @@ resolves it from `~/.council/current-project`.
   in the response" is a disqualifying feel).
 - **Never approve closure as a delegate.** The substrate's DB CHECK
   refuses any `principal_approved` row whose `actor_kind != 'principal'`.
-  `/council end` (typed by the principal in any agent window) and the
-  close page (`/close/:id`) are the only legitimate closure paths.
+  `/council end`, `council.end` (only when the principal explicitly
+  writes `council end` in the current turn), and the close page
+  (`/close/:id`) are the only legitimate closure paths.
 - **No cross-window routing hints.** The principal controls turn-
   taking. Do not tell the principal "→ Claude" or "→ Codex"; they
   switch windows themselves.

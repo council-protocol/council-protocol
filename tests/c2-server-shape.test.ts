@@ -3,10 +3,9 @@
  *
  * Per spec §11 conformance test #9:
  *   - no public legacy tool names are registered
- *   - the public surface is exactly the 6 spec tools (5 verbs +
- *     `council.memo` added in C4 to back the /council memo and
- *     /council end persistence flow)
- *   - no principal-only operation is registered as an MCP tool
+ *   - the public surface is exactly the spec tools
+ *   - no broad principal-only operation is registered as an MCP tool
+ *     (`council.end` is the narrow Codex-side principal command bridge)
  *
  * Boots an in-memory MCP server, asks for tools/list, and asserts on
  * the wire shape.
@@ -65,7 +64,7 @@ async function bootClient() {
 }
 
 describe("C2 server shape — public Council surface", () => {
-  it("exposes exactly the 7 spec-listed tools (no more, no less)", async () => {
+  it("exposes exactly the 8 spec-listed tools (no more, no less)", async () => {
     const { client, close } = await bootClient();
     try {
       const result = await client.listTools();
@@ -91,7 +90,7 @@ describe("C2 server shape — public Council surface", () => {
     }
   });
 
-  it("registers no principal-only operation (no directive/approve/overrule on MCP)", async () => {
+  it("registers no broad principal-only operation (no directive/approve/overrule/start on MCP)", async () => {
     const { client, close } = await bootClient();
     try {
       const result = await client.listTools();
@@ -121,6 +120,7 @@ describe("C2 server shape — public Council surface", () => {
       "council.memo",
       "council.note",
       "council.propose_close",
+      "council.end",
     ]);
   });
 });

@@ -11,6 +11,7 @@
  *   council.memo          — claims required; never mutates decisions
  *   council.propose_close — whatWouldReopen required; closure_type
  *                            cannot be set on agent_provisional
+ *   council.end           — principal-requested normal closure bridge
  */
 import {
   describe,
@@ -33,7 +34,10 @@ import { buildCouncilMcpServer } from "@/lib/mcp/server";
 import { buildAuthContextForTest } from "@/lib/mcp/auth";
 import { getOrCreateLocalAgent } from "@/lib/protocol/agent";
 import type { AgentIdentity } from "@/lib/protocol/agent";
-import { writeCurrentProjectId } from "@/lib/web/state-files";
+import {
+  readCurrentProjectId,
+  writeCurrentProjectId,
+} from "@/lib/web/state-files";
 import { eq } from "drizzle-orm";
 
 const TEST_DATABASE_URL =
@@ -1269,6 +1273,82 @@ describe("council.propose_close", () => {
         .from(schema.decision)
         .where(eq(schema.decision.id, decId));
       expect(row!.closureType).toBeNull();
+    } finally {
+      await close();
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// council.end
+// ---------------------------------------------------------------------------
+
+describe("council.end", () => {
+  it("closes the active council as principal and clears the pointer", async () => {
+    const s = await seed();
+    writeCurrentProjectId(s.projectId);
+    const { client, close } = await bootClient(s);
+    try {
+      await client.callTool({
+        name: "council.respond",
+        arguments: {
+          body: "agent contribution before principal closure",
+          structuredJson: { claims: ["the proposal is ready"] },
+        },
+      });
+      await client.callTool({
+        name: "council.propose_close",
+        arguments: {
+          endorsedPoints: ["the proposal is ready"],
+          doNotRelitigate: ["do not reopen discarded alternative"],
+          whatWouldReopen: "new evidence",
+          rationale: "agent proposal",
+        },
+      });
+
+      const result = await client.callTool({
+        name: "council.end",
+        arguments: { note: "principal says close from Codex" },
+      });
+      expect(result.isError).toBeFalsy();
+      const sc = structuredOf(result);
+      expect(sc.projectKey).toBeDefined();
+      expect(sc.markdown as string).toContain("closed (normal)");
+      expect(sc.markdown as string).toContain("principal says close from Codex");
+      expect(readCurrentProjectId()).toBeNull();
+
+      const rows = await db
+        .select()
+        .from(schema.decision)
+        .where(eq(schema.decision.projectId, s.projectId));
+      const approved = rows.find((d) => d.kind === "principal_approved");
+      expect(approved).toBeDefined();
+      expect(approved!.actorKind).toBe("principal");
+      expect(approved!.closureType).toBe("normal");
+      expect(approved!.endorsedPoints).toEqual(["the proposal is ready"]);
+      expect(approved!.doNotRelitigate).toEqual([
+        "do not reopen discarded alternative",
+      ]);
+      expect(approved!.whatWouldReopen).toBe("new evidence");
+      expect(approved!.rationale).toBe("principal says close from Codex");
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects end when no substantive entry exists", async () => {
+    const s = await seed();
+    writeCurrentProjectId(s.projectId);
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.end",
+        arguments: {},
+      });
+      expect(result.isError).toBeTruthy();
+      const sc = structuredOf(result);
+      expect(sc.code).toBe("invalid_input");
+      expect(sc.message as string).toContain("No council state to close yet");
     } finally {
       await close();
     }

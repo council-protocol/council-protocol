@@ -255,9 +255,10 @@ COUNCIL_API_BASE_URL = "http://127.0.0.1:3000"
 Copy or reference this repository's `AGENTS.md` from any project where
 Codex should participate in councils. That file tells Codex when to use
 `council.handoff`, `council.respond`, `council.challenge`,
-`council.revise`, `council.note`, and `council.propose_close`. (The
-Claude Code counterpart is the `CLAUDE.md` install step above; both
-files carry the same rules.)
+`council.revise`, `council.note`, `council.propose_close`, and
+`council.end` when you explicitly type `council end`. (The Claude Code
+counterpart is the `CLAUDE.md` install step above; both files carry the
+same rules.)
 
 Verify:
 

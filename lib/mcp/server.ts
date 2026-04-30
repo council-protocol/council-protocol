@@ -2,7 +2,7 @@
  * Council MCP server.
  *
  * Public namespace: `council.*`
- * Tools registered (7, exactly):
+ * Tools registered (8, exactly):
  *   council.handoff
  *   council.respond
  *   council.challenge
@@ -10,6 +10,7 @@
  *   council.memo
  *   council.note            ← lightweight context share (no claims)
  *   council.propose_close
+ *   council.end             ← principal-requested normal closure
  *
  * `council.memo` backs the
  * /council memo and /council end persistence flow (§5.4); it writes
@@ -21,8 +22,11 @@
  * entries — body required, claims NOT required, never state-changing.
  *
  * Principal-only operations (directive, approve, overrule) are NOT
- * exposed as MCP tools per spec §7. They flow through the local HTTP
- * bridge (`/api/command`) and the close page (`/close/:id`).
+ * exposed as MCP tools per spec §7. The one exception is
+ * `council.end`, a narrow Codex-side bridge for the principal's
+ * explicit "council end" instruction. It reuses the same closure core
+ * as `/council end`; agents still use council.propose_close for
+ * proposals and must not call council.end autonomously.
  *
  * No legacy aliases. The MVP ships a clean Council surface.
  */
@@ -46,6 +50,7 @@ import {
   proposeClose,
   proposeCloseInputShape,
 } from "./tools/propose_close";
+import { end, endInputShape } from "./tools/end";
 
 export const SERVER_NAME = "council";
 export const SERVER_VERSION = "0.1.0";
@@ -61,7 +66,8 @@ export type BuildServerOptions = {
 };
 
 /** Public list of every tool name this server registers. Tests use
- *  this to assert the surface shape (no legacy aliases, no principal-only). */
+ *  this to assert the surface shape (no legacy aliases, no broad
+ *  principal-only tools). */
 export const PUBLIC_TOOL_NAMES = [
   "council.handoff",
   "council.respond",
@@ -70,6 +76,7 @@ export const PUBLIC_TOOL_NAMES = [
   "council.memo",
   "council.note",
   "council.propose_close",
+  "council.end",
 ] as const;
 
 export async function buildCouncilMcpServer(
@@ -90,6 +97,7 @@ export async function buildCouncilMcpServer(
   registerMemo(server, opts.db, ctx);
   registerNote(server, opts.db, ctx);
   registerProposeClose(server, opts.db, ctx);
+  registerEnd(server, opts.db, ctx);
 
   return server;
 }
@@ -244,7 +252,7 @@ function registerMemo(
     {
       title: "Current agent records a canonical memo",
       description:
-        "Append a kind='memo' entry that snapshots the active council's current judgment state (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims`. Keep body compact and state-oriented. Optional fields (snake_case): surviving_points, rejected_branches, unresolved_objections, do_not_relitigate, current_cut, what_would_reopen, suggested_next_step. A memo is NOT closure — it cannot create or mutate any decision row, including principal_approved. Closure is principal-only via /council end or the close page. Returns { entry: EntryRow }.",
+        "Append a kind='memo' entry that snapshots the active council's current judgment state (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims`. Keep body compact and state-oriented. Optional fields (snake_case): surviving_points, rejected_branches, unresolved_objections, do_not_relitigate, current_cut, what_would_reopen, suggested_next_step. A memo is NOT closure — it cannot create or mutate any decision row, including principal_approved. Closure is principal-only via /council end, council.end when the principal explicitly says end in an MCP-only client, or the close page. Returns { entry: EntryRow }.",
       inputSchema: memoInputShape,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -293,6 +301,30 @@ function registerProposeClose(
     withMcpErrorHandling(async (args: Record<string, unknown>) => {
       const out = await proposeClose(db, ctx, args);
       return jsonToolResult({ ...(out as unknown as Record<string, unknown>) });
+    }),
+  );
+}
+
+function registerEnd(
+  server: McpServer,
+  db: DB,
+  ctx: CouncilAuthContext,
+): void {
+  server.registerTool(
+    "council.end",
+    {
+      title: "Close the council when the principal explicitly says end",
+      description:
+        "Principal-command bridge for clients without slash commands (especially Codex). Call this ONLY when the principal explicitly writes 'council end' or '/council end' in the current turn. Writes a principal_approved normal closure using the same core as /council end, prefilling from the latest agent_provisional proposal when present, then clears ~/.council/current-project if it points at this project. Do not call autonomously as an agent; agent consensus should use council.propose_close. Inputs: optional projectId (UUID, defaults to ~/.council/current-project), optional note (principal rationale). Returns { projectKey, decisionId, markdown }.",
+      inputSchema: endInputShape,
+      annotations: WRITE_ANNOTATIONS,
+    },
+    withMcpErrorHandling(async (args: Record<string, unknown>) => {
+      const out = await end(db, ctx, args);
+      return {
+        content: [{ type: "text" as const, text: out.markdown }],
+        structuredContent: { ...(out as unknown as Record<string, unknown>) },
+      };
     }),
   );
 }

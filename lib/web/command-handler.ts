@@ -35,7 +35,6 @@ import {
 import {
   readCurrentProjectId,
   writeCurrentProjectId,
-  clearCurrentProjectId,
   setAlias,
 } from "./state-files";
 import {
@@ -47,7 +46,7 @@ import {
 import { project, decision } from "@/lib/db/schema";
 import { submitEntry } from "@/lib/mcp/internal/entries";
 import { packHandoff } from "@/lib/mcp/tools/handoff";
-import { submitClose, type CloseFormInput } from "./close-page";
+import { endCouncil } from "./end-council";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -476,100 +475,14 @@ async function handleEnd(
   input: HandlerInput,
   note?: string,
 ): Promise<HandlerResponse> {
-  const proj = await requireActiveProject(input);
-  if ("ok" in proj) return proj;
-
-  // Refuse on empty council (spec §5.6 fixed copy).
-  const ctx = await buildPrincipalWebContext(input.db, input.principal);
-  const pack = await packHandoff(input.db, ctx, { projectId: proj.id });
-  const substantive = pack.entries.filter((e) => e.kind !== "directive");
-  if (substantive.length === 0) {
-    return {
-      ok: false,
-      error:
-        "No council state to close yet.\nAsk the current agent to contribute first:\n/council respond",
-    };
-  }
-
-  // /council end IS the principal closure path (spec §5.6 revised).
-  // The principal said "end" from a localhost-trusted agent window
-  // with their email; the same trust level the close page used.
-  // Write principal_approved directly — no readiness-check, no web
-  // round-trip required. The close page remains as the optional
-  // edit/overrule UI for the case where the principal wants to adjust
-  // prefilled fields.
-  //
-  // Defaults: prefill from the latest agent_provisional decision when
-  // present, otherwise from the handoff projection. whatWouldReopen
-  // falls back to "final_no_reopen" so the principal isn't forced to
-  // type one to close. closure_type = normal — overrule is reachable
-  // only via the close page (kept intentionally rare).
-  const provisional =
-    pack.decisions.find((d) => d.kind === "agent_provisional") ?? null;
-
-  const surviving = provisional?.endorsedPoints ?? pack.endorsedPoints;
-  const rejected = provisional?.rejectedPoints ?? pack.rejectedPoints;
-  const unresolved = provisional?.unresolvedPoints ?? pack.unresolvedPoints;
-  const dnr = provisional?.doNotRelitigate ?? pack.doNotRelitigate;
-  const currentCut = provisional?.currentCut ?? pack.currentCut ?? "";
-  const whatWouldReopen =
-    provisional?.whatWouldReopen?.trim() ||
-    pack.whatWouldReopen?.trim() ||
-    "final_no_reopen";
-  const rationale = (note ?? provisional?.rationale ?? "").trim();
-
-  const form: CloseFormInput = {
-    endorsedPoints: surviving.join("\n"),
-    rejectedPoints: rejected.join("\n"),
-    unresolvedPoints: unresolved.join("\n"),
-    doNotRelitigate: dnr.join("\n"),
-    currentCut,
-    whatWouldReopen,
-    rationale,
-    closureType: "normal",
-  };
-
-  const result = await submitClose(input.db, input.principal, proj.id, form);
-  if (!result.ok) {
-    return { ok: false, error: result.error };
-  }
-
-  // Clear the active-project pointer — once a council is closed the
-  // principal should be free to start the next topic without §5.1
-  // "active council exists" friction.
-  clearCurrentProjectId();
-
-  // Confirmation markdown the agent prints verbatim. Keep it short
-  // and avoid UUIDs (spec §12 disqualifying feel).
-  const lines: string[] = [];
-  lines.push(`Council \`${proj.key}\` closed (normal).`);
-  if (rationale) {
-    lines.push("");
-    lines.push(`Rationale: ${rationale}`);
-  }
-  if (surviving.length > 0) {
-    lines.push("");
-    lines.push("Survived:");
-    for (const s of surviving) lines.push(`  - ${s}`);
-  }
-  if (whatWouldReopen !== "final_no_reopen") {
-    lines.push("");
-    lines.push(`What would reopen: ${whatWouldReopen}`);
-  }
-  if (result.memoFileWarning) {
-    lines.push("");
-    lines.push(`Warning: ${result.memoFileWarning}`);
-  } else if (result.memoFile) {
-    lines.push("");
-    lines.push(`Memo saved: ${result.memoFile}`);
-    lines.push("Fresh handoff is compacted; future agents inherit the survived state.");
-  }
+  const result = await endCouncil(input.db, input.principal, { note });
+  if (!result.ok) return result;
   return {
     ok: true,
     kind: "ended",
-    projectKey: proj.key,
+    projectKey: result.projectKey,
     decisionId: result.decisionId,
-    markdown: lines.join("\n"),
+    markdown: result.markdown,
   };
 }
 

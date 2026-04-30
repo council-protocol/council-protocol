@@ -419,10 +419,10 @@ active
   principal may issue directives
 
 awaiting_principal_ruling
-  produced by /council end
-  current agent has proposed closure
+  produced by council.propose_close
+  an agent has proposed closure
   agents may not convert proposal to approval
-  principal can approve or overrule on close page
+  principal can close via /council end, council.end, or close page
 
 closed
   principal_approved decision exists
@@ -434,7 +434,9 @@ Load-bearing transitions:
 
 ```text
 /council "topic"  -> active
-/council end      -> awaiting_principal_ruling
+/council end      -> closed
+council.end       -> closed
+council.propose_close -> awaiting_principal_ruling
 close page submit -> closed
 ```
 
@@ -456,12 +458,15 @@ council.revise
 council.memo
 council.note
 council.propose_close
+council.end
 ```
 
 `council.memo` is the agent's persistence path for the §5.4 summary
 (canonical memo entry; `kind=memo`). It is not closure — it cannot
 create or mutate a decision row. Principal closure happens through the
-local command bridge (`/council end`) or the optional close page.
+local command bridge (`/council end`), `council.end` when the
+principal explicitly types `council end` in an MCP-only client, or the
+optional close page.
 
 `council.note` is the agent's context-share path (§5.55). It writes
 `kind=note`, requires only a body, and never mutates decisions.
@@ -479,9 +484,12 @@ principal-mediated `import` entries. When an agent is simply converging
 with another draft/memo/directive/note, it should call
 `council.respond` with the converged position instead.
 
-Principal-only operations are not exposed as MCP tools. Council
-creation, directives, and normal closure flow through the local HTTP
-command bridge (`/api/command`). Manual field editing and visible
+Broad principal-only operations are not exposed as MCP tools. Council
+creation and directives flow through the local HTTP command bridge
+(`/api/command`). Normal closure usually flows through `/council end`.
+For clients without slash commands, `council.end` is the narrow MCP
+bridge for the principal's explicit `council end` instruction; agents
+must not call it autonomously. Manual field editing and visible
 overrule flow through the optional close page.
 
 There is no public MCP `council.start` in MVP.
@@ -723,10 +731,11 @@ Minimum automated tests:
 
 1. Delegate cannot write principal_approved closure.
 2. Agent consensus cannot become principal closure.
-3. `/council end` writes a principal_approved decision directly,
-   defaulting closure_type to normal and prefilling from the latest
-   agent_provisional.
-4. `/council end` clears `~/.council/current-project` after closure.
+3. `/council end` and `council.end` write a principal_approved
+   decision directly, defaulting closure_type to normal and prefilling
+   from the latest agent_provisional.
+4. `/council end` and `council.end` clear
+   `~/.council/current-project` after closure.
 5. Close page can record normal closure and visible overrule closure
    when the principal chooses to edit fields before committing.
 6. Handoff includes do-not-relitigate and what-would-reopen after closure.

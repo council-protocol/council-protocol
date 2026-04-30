@@ -19,9 +19,9 @@
  * The submission path always builds a principal context, so the
  * resulting decision row carries actor_kind='principal'. The DB
  * CHECK (`decision_principal_approval_requires_principal_actor`)
- * blocks any other path from creating a principal_approved row — the
- * close page does not weaken that invariant; it just exposes the
- * principal-side workflow that the substrate already permits.
+ * blocks delegate decision writes from creating a principal_approved
+ * row — the close page does not weaken that invariant; it just exposes
+ * one principal-side workflow that the substrate already permits.
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

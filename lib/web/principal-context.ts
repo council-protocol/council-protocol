@@ -8,6 +8,9 @@
  *      "topic", /council directive, /council end). [C4]
  *   2. The /close/:id close-page server action for principal closure
  *      (writes principal_approved decision). [C5]
+ *   3. The council.end MCP bridge for Codex-like clients without slash
+ *      commands. It is only for an explicit principal "council end"
+ *      instruction.
  *
  * Both build the principal context here. The "delegateAgent" field on
  * the context — slightly misnomered when the actor is the principal —
