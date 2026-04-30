@@ -48,7 +48,10 @@ export type MarkdownPack = {
   doNotRelitigate: string[];
   currentCut: string | null;
   whatWouldReopen: string | null;
-  latestDirective: EntryRow | null;
+  /** Recent principal directives, newest first. The latest directive
+   *  controls viewer.addressed/action; the bounded stack keeps
+   *  consecutive instructions visible without expanding the full log. */
+  recentDirectives: EntryRow[];
   /** Entries selected as must-read for this view. Empty when
    *  stateSource is 'principal_approved' (compacted). */
   mustReadEntries: EntryRow[];
@@ -133,18 +136,13 @@ export function renderHandoffMarkdown(p: MarkdownPack): string {
   }
 
   // Active / agent_provisional path: show discussion.
-  if (p.latestDirective) {
-    lines.push("## Latest directive");
+  if (p.recentDirectives.length > 0) {
+    lines.push("## Recent directives");
     lines.push("");
-    const sj = p.latestDirective.structuredJson as Record<string, unknown>;
-    const dirType = typeof sj["directive_type"] === "string"
-      ? sj["directive_type"]
-      : "?";
-    const dirTarget = typeof sj["directive_target"] === "string"
-      ? sj["directive_target"]
-      : "everyone";
-    lines.push(`- type: \`${dirType}\` · addressed to: \`${dirTarget}\``);
-    lines.push(`  > ${p.latestDirective.body}`);
+    for (const [i, directive] of p.recentDirectives.entries()) {
+      lines.push(formatDirectiveLine(directive, i === 0));
+      lines.push(`  > ${directive.body}`);
+    }
     lines.push("");
   }
 
@@ -252,6 +250,22 @@ function noteMeta(e: EntryRow): { speaker: string; tag: string } {
         ? "[agent]"
         : "";
   return { speaker, tag };
+}
+
+function formatDirectiveLine(e: EntryRow, isLatest: boolean): string {
+  const sj = e.structuredJson as Record<string, unknown> | null;
+  const dirType =
+    typeof sj?.["directive_type"] === "string"
+      ? sj["directive_type"]
+      : "?";
+  const dirTarget =
+    typeof sj?.["directive_target"] === "string" && sj["directive_target"]
+      ? sj["directive_target"]
+      : "everyone";
+  return (
+    `- ${isLatest ? "latest" : "prior"} · type: \`${dirType}\`` +
+    ` · addressed to: \`${dirTarget}\``
+  );
 }
 
 function describeViewer(v: ViewerForRender): string {

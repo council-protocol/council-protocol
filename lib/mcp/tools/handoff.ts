@@ -12,6 +12,8 @@
  *     agent_provisional)
  *   - must-read selection: open challenges + canonical memo + latest
  *     directive + active proposal
+ *   - recent directive stack: latest few principal directives so a
+ *     follow-up directive does not hide the immediate prior instruction
  *   - compaction: when stateSource = principal_approved, the markdown
  *     render skips entry expansion (spec §9.1)
  *   - human-readable IDs: C1/C2 (claims), O1/O2 (challenges),
@@ -68,6 +70,7 @@ type HandoffArgs = {
 };
 
 const ACTIVE_RECENT_NOTES_LIMIT = 5;
+const ACTIVE_RECENT_DIRECTIVES_LIMIT = 3;
 
 const PURPOSES = [
   "review",
@@ -121,6 +124,8 @@ export type HandoffPack = {
   recentNotes: HandoffEntry[];
   /** Total kind='note' entries, even when recentNotes is windowed. */
   contextNoteCount: number;
+  /** Recent principal directives, newest first. Empty post-closure. */
+  recentDirectives: HandoffEntry[];
   entries: HandoffEntry[];
   decisions: HandoffDecision[];
   latestDecision: HandoffDecision | null;
@@ -189,9 +194,9 @@ export async function packHandoff(
 
   const ids = computeIdLabels(entries, decisions);
 
-  // Latest directive (highest createdAt).
-  const latestDirective =
-    entries.find((e) => e.kind === "directive") ?? null;
+  // Directives are ordered newest-first because entries are.
+  const allDirectives = entries.filter((e) => e.kind === "directive");
+  const latestDirective = allDirectives[0] ?? null;
 
   // Viewer resolution.
   const viewer = resolveViewer(ctx, latestDirective, args.viewerOverride);
@@ -218,6 +223,17 @@ export async function packHandoff(
         : allNotes.slice(0, ACTIVE_RECENT_NOTES_LIMIT);
   const contextNoteCount = compactStructured ? 0 : allNotes.length;
 
+  // Recent directive stack — empty post-closure (compaction §9.1).
+  // The latest directive still controls viewer.addressed/action, but
+  // the render includes a bounded stack so consecutive principal
+  // directives remain visible to the next window.
+  const recentDirectives: HandoffEntry[] =
+    compactStructured
+      ? []
+      : auditMode
+        ? allDirectives
+        : allDirectives.slice(0, ACTIVE_RECENT_DIRECTIVES_LIMIT);
+
   // Active decision = principal_approved when present, else latest
   // agent_provisional. Used by render's "Pending closure proposal"
   // or "Final ruling" section.
@@ -237,7 +253,7 @@ export async function packHandoff(
     doNotRelitigate: projectionSource?.doNotRelitigate ?? [],
     currentCut: projectionSource?.currentCut ?? null,
     whatWouldReopen: projectionSource?.whatWouldReopen ?? null,
-    latestDirective: latestDirective ?? null,
+    recentDirectives,
     mustReadEntries,
     recentNotes,
     contextNoteCount,
@@ -276,6 +292,7 @@ export async function packHandoff(
     mustReadEntries,
     recentNotes,
     contextNoteCount,
+    recentDirectives,
     entries: exposedEntries,
     decisions: exposedDecisions,
     latestDecision: compactStructured ? activeDecision : latestDecision,

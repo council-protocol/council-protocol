@@ -304,6 +304,11 @@ If the latest principal directive is addressed to another alias, the
 current agent must not act as if it was addressed. It should simply
 report that the directive is for `<alias>` and stand by.
 
+The latest directive controls `isAddressed` and `requestedAction`, but
+active handoff must also render a bounded recent directive stack. A
+follow-up directive must not make the immediately prior principal
+instruction disappear from the default view.
+
 ## 5.55 `/council note "..."` and `council.note`
 
 Lightweight context-share for cross-window awareness. Council is a
@@ -564,6 +569,11 @@ It must include:
   - window id, if available
   - alias resolved from `~/.council/aliases.json`, if set
   - whether the current viewer is addressed by the latest directive
+- recent directives:
+  - newest first
+  - bounded in normal active handoff
+  - full list only in `purpose='audit'`
+  - omitted after principal-approved closure
 - current status
 - state source: agent_provisional or principal_approved
 - endorsed points
@@ -610,6 +620,7 @@ type HandoffPack = {
   currentCut: string | null;
   whatWouldReopen: string | null;
   mustReadEntries: unknown[];
+  recentDirectives: unknown[];
   recentNotes: unknown[];
   contextNoteCount: number;
   entries: unknown[];
@@ -627,8 +638,8 @@ Render behavior by `stateSource`:
 
 ```text
 none
-  Render current directives, must-read entries, and a bounded latest
-  context-note window.
+  Render a bounded recent directive stack, must-read entries, and a
+  bounded latest context-note window.
   Render the On-record mirror heartbeat, including note count and
   latest note source.
   The council is still forming; do not hide the fact that context
@@ -637,8 +648,8 @@ none
 agent_provisional
   Render the proposed closure first, then focused entries/memo context
   needed for principal review or agent revision.
-  Render the On-record mirror heartbeat and a bounded latest context
-  note window.
+  Render the On-record mirror heartbeat, a bounded recent directive
+  stack, and a bounded latest context-note window.
   The council is still open or awaiting principal ruling.
 
 principal_approved

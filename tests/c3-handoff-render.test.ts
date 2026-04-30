@@ -233,6 +233,60 @@ describe("C3 handoff pack — shape", () => {
       await close();
     }
   });
+
+  it("renders a recent directive stack while latest directive drives addressing", async () => {
+    const s = await seed("claude-code");
+    await db.insert(schema.entry).values([
+      {
+        projectId: s.projectId,
+        actorId: s.agent.id,
+        actorKind: "principal",
+        kind: "directive",
+        body: "Claude, check whether the scope-creep objection still holds.",
+        structuredJson: {
+          directive_type: "address",
+          directive_target: "claude-code",
+        },
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+      },
+      {
+        projectId: s.projectId,
+        actorId: s.agent.id,
+        actorKind: "principal",
+        kind: "directive",
+        body: "Codex, incorporate Claude's correction before responding.",
+        structuredJson: {
+          directive_type: "address",
+          directive_target: "codex-cli",
+        },
+        createdAt: new Date("2026-01-01T00:01:00Z"),
+      },
+    ]);
+
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.handoff",
+        arguments: { projectId: s.projectId },
+      });
+      const sc = structuredOf(result);
+      const v = sc.viewer as Record<string, unknown>;
+      const directives = sc.recentDirectives as unknown[];
+      const md = textOf(result);
+
+      expect(v.isAddressed).toBe(false);
+      expect(v.requestedAction).toBe("standby");
+      expect(directives).toHaveLength(2);
+      expect(md).toContain("## Recent directives");
+      expect(md).toContain("latest · type: `address` · addressed to: `codex-cli`");
+      expect(md).toContain("prior · type: `address` · addressed to: `claude-code`");
+      expect(md).toContain("Codex, incorporate Claude's correction before responding.");
+      expect(md).toContain("Claude, check whether the scope-creep objection still holds.");
+      expect(md).not.toContain("## Latest directive");
+    } finally {
+      await close();
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

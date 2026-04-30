@@ -89,6 +89,12 @@ directly:
 - Current cut: per-tenant rate limits via JWT customer_id
 - What would reopen: billing-team requires per-API-key tracking
 
+## Recent directives
+- latest · type: `address` · addressed to: `codex-cli`
+  > Challenge the global-limit fallback before anyone closes this.
+- prior · type: `address` · addressed to: `claude-code`
+  > Draft the tenant-keyed option first.
+
 ## On-record mirror
 - Context notes: 4
 - Last note: [agent] (codex-cli) · 12:34
