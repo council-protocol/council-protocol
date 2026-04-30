@@ -14,8 +14,10 @@ do-not-relitigate points, the current cut, and what would reopen a
 decision.
 
 Council is not an agent group chat, a transcript recorder, a voting
-system, or an autonomous swarm runtime. Agents can propose, object,
-revise, and propose closure. The principal closes.
+system, or an autonomous swarm runtime. It is also not a multi-model
+consensus runner: it does not call a panel of models, rank their
+answers, or synthesize a model-written final response. Agents can
+propose, object, revise, and propose closure. The principal closes.
 
 Current status: **alpha local MVP**. Breaking changes are expected.
 Maintenance is solo and ad hoc: issues and PRs are welcome, but there
