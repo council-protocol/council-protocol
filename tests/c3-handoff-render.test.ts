@@ -378,7 +378,13 @@ describe("C3 handoff compaction — post-closure render", () => {
         arguments: { projectId: s.projectId },
       });
       const md = textOf(result);
+      const sc = structuredOf(result);
+      expect(sc.status).toBe("awaiting_principal_ruling");
+      expect(sc.projectStatus).toBe("active");
+      expect(sc.archivedEntryCount).toBe(0);
+      expect((sc.entries as unknown[]).length).toBeGreaterThan(0);
       expect(md).toContain("Council state: `agent_provisional`");
+      expect(md).toContain("Status: `awaiting_principal_ruling`");
       // Active discussion present (not compacted yet).
       expect(md).toContain("Must read");
       expect(md).not.toContain("entries archived");
@@ -442,7 +448,17 @@ describe("C3 handoff compaction — post-closure render", () => {
         arguments: { projectId: s.projectId },
       });
       const md = textOf(result);
+      const sc = structuredOf(result);
+      expect(sc.status).toBe("closed");
+      expect(sc.projectStatus).toBe("active");
+      expect(sc.archivedEntryCount).toBe(3);
+      expect(sc.entries).toEqual([]);
+      expect((sc.decisions as unknown[]).length).toBe(1);
+      expect((sc.latestDecision as { kind?: string }).kind).toBe(
+        "principal_approved",
+      );
       expect(md).toContain("Council state: `principal_approved`");
+      expect(md).toContain("Status: `closed`");
       // Survived state still renders.
       expect(md).toContain("final wording");
       expect(md).toContain("settled phrasing");
@@ -452,6 +468,41 @@ describe("C3 handoff compaction — post-closure render", () => {
       expect(md).toContain("entries archived");
       expect(md).toContain("Council is closed");
       expect(md).not.toContain("## Must read");
+    } finally {
+      await close();
+    }
+  });
+
+  it("principal_approved audit purpose exposes raw structured entries intentionally", async () => {
+    const s = await seed();
+    await db.insert(schema.entry).values({
+      projectId: s.projectId,
+      actorId: s.agent.id,
+      actorKind: "delegate",
+      kind: "draft",
+      body: "archived audit body",
+    });
+    await db.insert(schema.decision).values({
+      projectId: s.projectId,
+      actorId: s.agent.id,
+      actorKind: "principal",
+      kind: "principal_approved",
+      endorsedPoints: ["closed point"],
+      whatWouldReopen: "new audit evidence",
+      closureType: "normal",
+    });
+
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.handoff",
+        arguments: { projectId: s.projectId, purpose: "audit" },
+      });
+      const sc = structuredOf(result);
+      expect(sc.status).toBe("closed");
+      expect(sc.archivedEntryCount).toBe(0);
+      expect((sc.entries as unknown[]).length).toBe(1);
+      expect((sc.decisions as unknown[]).length).toBe(1);
     } finally {
       await close();
     }

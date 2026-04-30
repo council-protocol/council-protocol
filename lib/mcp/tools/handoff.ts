@@ -79,6 +79,10 @@ export type HandoffPurpose = (typeof PURPOSES)[number];
 
 export type HandoffEntry = typeof entry.$inferSelect;
 export type HandoffDecision = typeof decision.$inferSelect;
+export type CouncilLifecycleStatus =
+  | "active"
+  | "awaiting_principal_ruling"
+  | "closed";
 
 export type HandoffViewer = {
   agentLabel: string | null;
@@ -93,7 +97,10 @@ export type HandoffPack = {
   projectKey: string;
   purpose: HandoffPurpose;
   pattern: string;
-  status: string;
+  /** Derived council lifecycle status for agent display. */
+  status: CouncilLifecycleStatus;
+  /** Raw project row status. Usually "active" even after a council closes. */
+  projectStatus: string;
 
   viewer: HandoffViewer;
 
@@ -113,6 +120,7 @@ export type HandoffPack = {
   entries: HandoffEntry[];
   decisions: HandoffDecision[];
   latestDecision: HandoffDecision | null;
+  archivedEntryCount: number;
 
   /** Pre-rendered markdown (compacted per stateSource per §9.1).
    *  The MCP server returns this as the tool's text content. */
@@ -170,6 +178,9 @@ export async function packHandoff(
     : projectionSource
       ? "agent_provisional"
       : "none";
+  const lifecycleStatus = deriveLifecycleStatus(stateSource);
+  const compactStructured =
+    stateSource === "principal_approved" && purpose !== "audit";
 
   const ids = computeIdLabels(entries, decisions);
 
@@ -184,7 +195,7 @@ export async function packHandoff(
   const mustReadEntries = selectMustRead(
     entries,
     decisions,
-    stateSource,
+    compactStructured ? "principal_approved" : stateSource,
   );
 
   // Recent context notes — empty post-closure (compaction §9.1);
@@ -195,7 +206,7 @@ export async function packHandoff(
   // markdown render handles per-line length budget; we don't slice
   // count here.
   const recentNotes: HandoffEntry[] =
-    stateSource === "principal_approved"
+    compactStructured
       ? []
       : entries.filter((e) => e.kind === "note");
 
@@ -209,7 +220,7 @@ export async function packHandoff(
     projectKey: proj.key,
     purpose,
     pattern: proj.pattern,
-    status: proj.status,
+    status: lifecycleStatus,
     stateSource,
     viewer: viewer satisfies ViewerForRender,
     endorsedPoints: projectionSource?.endorsedPoints ?? [],
@@ -227,13 +238,20 @@ export async function packHandoff(
   };
 
   const markdown = renderHandoffMarkdown(renderInput);
+  const exposedEntries = compactStructured ? [] : entries;
+  const exposedDecisions = compactStructured
+    ? activeDecision
+      ? [activeDecision]
+      : []
+    : decisions;
 
   return {
     projectId,
     projectKey: proj.key,
     purpose,
     pattern: proj.pattern,
-    status: proj.status,
+    status: lifecycleStatus,
+    projectStatus: proj.status,
     viewer,
     stateSource,
     endorsedPoints: renderInput.endorsedPoints,
@@ -244,11 +262,20 @@ export async function packHandoff(
     whatWouldReopen: renderInput.whatWouldReopen,
     mustReadEntries,
     recentNotes,
-    entries,
-    decisions,
-    latestDecision,
+    entries: exposedEntries,
+    decisions: exposedDecisions,
+    latestDecision: compactStructured ? activeDecision : latestDecision,
+    archivedEntryCount: compactStructured ? entries.length : 0,
     markdown,
   };
+}
+
+function deriveLifecycleStatus(
+  stateSource: HandoffPack["stateSource"],
+): CouncilLifecycleStatus {
+  if (stateSource === "principal_approved") return "closed";
+  if (stateSource === "agent_provisional") return "awaiting_principal_ruling";
+  return "active";
 }
 
 function parsePurpose(value: unknown): HandoffPurpose {

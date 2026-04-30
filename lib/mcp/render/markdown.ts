@@ -111,7 +111,7 @@ export function renderHandoffMarkdown(p: MarkdownPack): string {
       `_Council is closed. Discussion log compacted. ${p.totalEntries} entries archived._`,
     );
     lines.push(
-      "_(Re-run with `purpose='audit'` to expand the full log.)_",
+      "_(Re-run with `purpose='audit'` only when you intentionally need raw structured entries.)_",
     );
     lines.push("");
     if (p.activeDecision) {

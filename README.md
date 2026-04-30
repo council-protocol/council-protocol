@@ -32,6 +32,7 @@ work, which is what keeps it alive.
 | Storage | Local PostgreSQL + small files under `~/.council/` |
 | Core rule | Agents can propose closure; only the principal closes |
 | Output | Compact handoff: what survived, what was rejected, what would reopen |
+| Closed councils | Transcript rows are archived; default handoff returns compact state |
 
 ## How It Works
 

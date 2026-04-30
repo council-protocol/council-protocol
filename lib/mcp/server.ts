@@ -151,16 +151,16 @@ function registerHandoff(
     {
       title: "Read project state for the next agent",
       description:
-        "Return a state-organized projection of the council: state-source flag (principal_approved | agent_provisional | none), endorsed/rejected/unresolved points, do_not_relitigate, current_cut, what_would_reopen, plus raw entries[] and decisions[] for downstream selection. If projectId is omitted, uses ~/.council/current-project. Cross-principal projectId returns not_found. Inputs: optional projectId (UUID); purpose ∈ {review, revise, respond, resume, audit, close}, default 'respond'.",
+        "Return a state-organized projection of the council: lifecycle status (active | awaiting_principal_ruling | closed), state-source flag (principal_approved | agent_provisional | none), endorsed/rejected/unresolved points, do_not_relitigate, current_cut, what_would_reopen, plus markdown for direct agent display. Closed councils are compacted by default: entries[] is empty and decisions[] contains only the final ruling. Use purpose='audit' only when raw structured entries are intentionally needed. If projectId is omitted, uses ~/.council/current-project. Cross-principal projectId returns not_found. Inputs: optional projectId (UUID); purpose ∈ {review, revise, respond, resume, audit, close}, default 'respond'.",
       inputSchema: handoffInputShape,
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withMcpErrorHandling(async (args: Record<string, unknown>) => {
       const out: HandoffPack = await packHandoff(db, ctx, args);
       // Markdown is the agent-display text;
-      // structuredContent carries the full pack for programmatic
-      // consumption (e.g. /council web rendering, post-closure
-      // memo emit).
+      // structuredContent carries the pack for programmatic
+      // consumption. Closed councils are compacted by default so the
+      // agent does not inherit the whole transcript as JSON.
       return {
         content: [{ type: "text" as const, text: out.markdown }],
         structuredContent: {

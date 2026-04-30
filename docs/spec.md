@@ -575,6 +575,8 @@ type HandoffPack = {
   projectId: string;
   projectKey: string;
   purpose: "review" | "revise" | "respond" | "resume" | "audit" | "close";
+  status: "active" | "awaiting_principal_ruling" | "closed";
+  projectStatus: string;
   viewer: HandoffViewer;
   stateSource: "none" | "agent_provisional" | "principal_approved";
   endorsedPoints: string[];
@@ -588,6 +590,7 @@ type HandoffPack = {
   recentNotes: unknown[];
   entries: unknown[];
   decisions: unknown[];
+  archivedEntryCount: number;
 };
 ```
 
@@ -621,8 +624,10 @@ principal_approved
     - what would reopen
     - final memo pointer, if any
   Do NOT expand entries by default after closure.
-  Full discussion log is available only for audit/debug mode
-  (`purpose='audit'` or an explicit include-full-log option).
+  `entries[]` should be empty in the default structured response, and
+  `decisions[]` should contain only the final ruling. Full discussion
+  rows are available only for audit/debug mode (`purpose='audit'` or
+  an explicit include-full-log option).
 ```
 
 This is the core context rule:
