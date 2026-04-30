@@ -19,7 +19,9 @@ rather than guessing or asking for a UUID.
   back to `~/.council/current-project`. Returns rendered markdown
   inline; no need to pretty-print further.
 - `council.respond` — append a `kind='draft'` entry. `claims` (an
-  array of atomic statements you stand behind) is required.
+  array of atomic statements you stand behind) is required. Keep
+  `body` compact: a ledger summary, not the full prose you will say
+  to the principal.
 - `council.challenge` — append a `kind='review'` entry. Each item in
   `structuredJson.challenges[]` must have `target_entry_id`,
   `severity ∈ {blocker, medium, nit}`, and non-empty `text`.
@@ -74,6 +76,12 @@ resolves it from `~/.council/current-project`.
   - Skip notes for trivial turns ("ok", "continue", "yes that one")
     and for tool-call mechanics. Notes are a meeting transcript, not
     a chat log.
+- **Keep council tool arguments compact.** Codex and Claude may display
+  MCP tool arguments in their UI. For `respond` / `challenge` /
+  `revise` / `memo` / `propose_close`, write only the durable ledger
+  state: short `body`, tight `bodySummary` when useful, and a small
+  claims/options list. Put detailed explanation in your final reply,
+  not inside the tool arguments.
 - **Read tool responses inline.** `council.handoff` returns the
   rendered markdown the principal will see — do not pipe it through
   `python3` / `jq` / `awk`. Doing so leaks tool names and JSON into

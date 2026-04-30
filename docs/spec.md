@@ -216,6 +216,10 @@ state change:
 - proposed closure
 
 If no structured ledger entry is produced, the command fails.
+The tool payload should be concise. `body` is a durable ledger summary,
+not the agent's full prose reply; detailed explanation belongs in the
+agent's final reply after the tool call. This keeps Codex/Claude tool
+call displays readable when clients show MCP arguments.
 `council.revise` is only the right state change when resolving explicit
 `review`/`import` objections. Ordinary convergence with another draft,
 memo, directive, or note should be persisted with `council.respond`

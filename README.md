@@ -124,11 +124,12 @@ happened without the principal repeating it. Agent replies are recorded
 once: a `council.respond` / `challenge` / `revise` / `memo` /
 `propose_close` entry is already on-record, and `agent_utterance` notes
 are only for substantive replies that do not write another structured
-entry. The active handoff shows an `On-record mirror` block with the
-total note count and the latest note source, then shows a bounded
-latest-note window. Full transcript rows are available with
-`purpose='audit'`, but normal handoff stays focused enough for agents
-to read inline.
+entry. These tool payloads should stay compact: they record durable
+state, not the full prose reply. The active handoff shows an
+`On-record mirror` block with the total note count and the latest note
+source, then shows a bounded latest-note window. Full transcript rows
+are available with `purpose='audit'`, but normal handoff stays focused
+enough for agents to read inline.
 
 ## Known Limits In Alpha
 

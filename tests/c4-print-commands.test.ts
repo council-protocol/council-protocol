@@ -65,6 +65,12 @@ describe("C4 print — Claude Code council.md", () => {
     expect(file.content).not.toContain("mirror BOTH directions");
   });
 
+  it("instructs agents to keep visible tool arguments compact", () => {
+    expect(file.content).toContain("Keep council tool arguments compact");
+    expect(file.content).toContain("body` should be a short durable");
+    expect(file.content).toContain("not the full prose");
+  });
+
   it("the !`...` bash block contains no inner backticks (regression: literal backticks close the block in Claude Code's slash-command parser, breaking the entire command)", () => {
     const bash = extractBashBlock(file.content);
     expect(bash).not.toContain("`");
@@ -80,6 +86,8 @@ describe("C4 print — persistent agent guidance", () => {
       expect(content).toContain("agent_utterance");
       expect(content).toContain("only when");
       expect(content).toContain("final reply is substantive");
+      expect(content).toContain("Keep council tool arguments compact");
+      expect(content).toContain("not inside the tool arguments");
       expect(content).not.toContain("for both\n  directions of the conversation");
     }
   });

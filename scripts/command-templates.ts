@@ -63,6 +63,10 @@ The helper prints clean markdown or a next-action block:
 - \`council.respond\` is not free chat. Always include claims /
   challenges / resolves_entry_ids per the next-action prompt's
   requirements.
+- Keep council tool arguments compact. Codex/Claude may display MCP
+  tool arguments in the UI, so \`body\` should be a short durable
+  ledger summary, not the full prose you will say to the principal.
+  Put detailed explanation in the final reply after the tool call.
 - \`council.revise\` only resolves explicit \`review\`/\`import\`
   objections. If you are just converging with another draft, memo,
   directive, or note, call \`council.respond\` instead.

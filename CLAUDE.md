@@ -29,7 +29,9 @@ asking for a UUID, or shelling out.
   rendered markdown — read it inline. Do not pipe it through any
   other tool.**
 - `council.respond` — append a `kind='draft'` entry. `claims` (an
-  array of atomic statements you stand behind) is required.
+  array of atomic statements you stand behind) is required. Keep
+  `body` compact: a ledger summary, not the full prose you will say
+  to the principal.
 - `council.challenge` — append a `kind='review'` entry. Each item in
   `structuredJson.challenges[]` must have `target_entry_id`,
   `severity ∈ {blocker, medium, nit}`, and non-empty `text`.
@@ -81,6 +83,12 @@ during the turn that invoked `/council`.
   - Skip notes for trivial turns ("ok", "continue", "yes that one")
     and for tool-call mechanics. Notes are a meeting transcript, not a
     chat log.
+- **Keep council tool arguments compact.** Codex and Claude may display
+  MCP tool arguments in their UI. For `respond` / `challenge` /
+  `revise` / `memo` / `propose_close`, write only the durable ledger
+  state: short `body`, tight `bodySummary` when useful, and a small
+  claims/options list. Put detailed explanation in your final reply,
+  not inside the tool arguments.
 - **Never approve closure as a delegate.** The substrate's DB CHECK
   refuses any `principal_approved` row whose `actor_kind != 'principal'`.
   `/council end` (typed by the principal in any agent window) and the

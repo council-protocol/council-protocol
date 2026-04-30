@@ -181,7 +181,7 @@ function registerRespond(
     {
       title: "Current agent contributes a draft to the active council",
       description:
-        "Append a kind='draft' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims` (1+ atomic statements the agent stands behind). Optional fields: bodySummary, parentEntryId, refs, structuredJson.options/preferred_option/agrees_with_entry_ids/phase. actor_id / actor_kind are SERVER-RESOLVED from auth context. Cross-project parent/refs return invalid_input. Returns { entry: EntryRow }.",
+        "Append a kind='draft' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims` (1+ atomic statements the agent stands behind). Keep body compact: a durable ledger summary, not the full prose you will say to the principal. Optional fields: bodySummary, parentEntryId, refs, structuredJson.options/preferred_option/agrees_with_entry_ids/phase. actor_id / actor_kind are SERVER-RESOLVED from auth context. Cross-project parent/refs return invalid_input. Returns { entry: EntryRow }.",
       inputSchema: respondInputShape,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -202,7 +202,7 @@ function registerChallenge(
     {
       title: "Current agent files a structured objection",
       description:
-        "Append a kind='review' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. targetEntryId (top-level) names the primary entry under review. structuredJson.challenges MUST be a non-empty array; each challenge has target_entry_id (UUID, same project), severity ∈ {blocker, medium, nit}, text (non-empty). structuredJson.agreement is optional ∈ {agree, partial, disagree, abstain}. Free-form objections without target_entry_id are rejected. Returns { entry: EntryRow }.",
+        "Append a kind='review' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. targetEntryId (top-level) names the primary entry under review. structuredJson.challenges MUST be a non-empty array; each challenge has target_entry_id (UUID, same project), severity ∈ {blocker, medium, nit}, text (non-empty). Keep body compact; put detailed explanation in the final reply, not in the tool arguments. structuredJson.agreement is optional ∈ {agree, partial, disagree, abstain}. Free-form objections without target_entry_id are rejected. Returns { entry: EntryRow }.",
       inputSchema: challengeInputShape,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -223,7 +223,7 @@ function registerRevise(
     {
       title: "Current agent revises in response to challenges",
       description:
-        "Append a kind='revision' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. parentEntryId names the original draft. structuredJson MUST carry non-empty `claims` AND non-empty `resolves_entry_ids`. Each resolves_entry_ids item MUST point to a kind='review' or kind='import' entry in the same project; drafts, memos, directives, notes, and ordinary convergence are not valid resolve targets. If you are converging without an explicit review/import objection, use council.respond instead. Optional: chosen_option, rejected_options, phase. Returns { entry: EntryRow }.",
+        "Append a kind='revision' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. parentEntryId names the original draft. structuredJson MUST carry non-empty `claims` AND non-empty `resolves_entry_ids`. Each resolves_entry_ids item MUST point to a kind='review' or kind='import' entry in the same project; drafts, memos, directives, notes, and ordinary convergence are not valid resolve targets. If you are converging without an explicit review/import objection, use council.respond instead. Keep body compact; put detailed explanation in the final reply. Optional: chosen_option, rejected_options, phase. Returns { entry: EntryRow }.",
       inputSchema: reviseInputShape,
       annotations: WRITE_ANNOTATIONS,
     },
@@ -244,7 +244,7 @@ function registerMemo(
     {
       title: "Current agent records a canonical memo",
       description:
-        "Append a kind='memo' entry that snapshots the active council's current judgment state (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims`. Optional fields (snake_case): surviving_points, rejected_branches, unresolved_objections, do_not_relitigate, current_cut, what_would_reopen, suggested_next_step. A memo is NOT closure — it cannot create or mutate any decision row, including principal_approved. Closure is principal-only via /council end or the close page. Returns { entry: EntryRow }.",
+        "Append a kind='memo' entry that snapshots the active council's current judgment state (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims`. Keep body compact and state-oriented. Optional fields (snake_case): surviving_points, rejected_branches, unresolved_objections, do_not_relitigate, current_cut, what_would_reopen, suggested_next_step. A memo is NOT closure — it cannot create or mutate any decision row, including principal_approved. Closure is principal-only via /council end or the close page. Returns { entry: EntryRow }.",
       inputSchema: memoInputShape,
       annotations: WRITE_ANNOTATIONS,
     },

@@ -372,6 +372,8 @@ describe("C4 handler — /council respond", () => {
       expect(r.nextActionPrompt).toContain("that entry is your on-record reply");
       expect(r.nextActionPrompt).toContain("Do not also write an");
       expect(r.nextActionPrompt).toContain("`agent_utterance` note");
+      expect(r.nextActionPrompt).toContain("keep tool arguments compact");
+      expect(r.nextActionPrompt).toContain("not the full prose");
     }
     const after = await db.select().from(schema.entry);
     expect(after.length).toBe(before.length);
