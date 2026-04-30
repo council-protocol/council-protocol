@@ -128,7 +128,13 @@ If using GitHub releases:
 ```bash
 gh release create v0.1.0-alpha \
   --title "Council v0.1.0-alpha" \
-  --notes "Initial public alpha release."
+  --notes "Initial public alpha release.
+
+- Local-first Council MCP server for principal-chaired AI agent meetings.
+- Claude Code slash command + Codex MCP workflow.
+- Principal-only closure via /council end or the optional close page.
+- Active handoff is focused by default; use purpose='audit' only when you intentionally need the full structured discussion log.
+- Closed handoff is compact by default and carries what survived, what was rejected, do-not-relitigate, and what would reopen."
 ```
 
 ## Non-Goals
