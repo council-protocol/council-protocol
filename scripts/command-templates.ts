@@ -63,6 +63,9 @@ The helper prints clean markdown or a next-action block:
 - \`council.respond\` is not free chat. Always include claims /
   challenges / resolves_entry_ids per the next-action prompt's
   requirements.
+- \`council.revise\` only resolves explicit \`review\`/\`import\`
+  objections. If you are just converging with another draft, memo,
+  directive, or note, call \`council.respond\` instead.
 - If \`nextActionPrompt\` instructs you to "stand by", do exactly
   that — print the directive and wait. Do not tell the principal which
   window or agent to use next.

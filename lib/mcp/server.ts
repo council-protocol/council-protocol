@@ -223,7 +223,7 @@ function registerRevise(
     {
       title: "Current agent revises in response to challenges",
       description:
-        "Append a kind='revision' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. parentEntryId names the original draft. structuredJson MUST carry non-empty `claims` AND non-empty `resolves_entry_ids` (the review entries this revision intends to resolve, all in the same project). Optional: chosen_option, rejected_options, phase. Returns { entry: EntryRow }.",
+        "Append a kind='revision' entry to the active council (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. parentEntryId names the original draft. structuredJson MUST carry non-empty `claims` AND non-empty `resolves_entry_ids`. Each resolves_entry_ids item MUST point to a kind='review' or kind='import' entry in the same project; drafts, memos, directives, notes, and ordinary convergence are not valid resolve targets. If you are converging without an explicit review/import objection, use council.respond instead. Optional: chosen_option, rejected_options, phase. Returns { entry: EntryRow }.",
       inputSchema: reviseInputShape,
       annotations: WRITE_ANNOTATIONS,
     },

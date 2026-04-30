@@ -367,6 +367,8 @@ describe("C4 handler — /council respond", () => {
     expect(r.ok).toBe(true);
     if (r.ok && r.kind === "agent_action") {
       expect(r.nextActionPrompt).toContain("council.respond");
+      expect(r.nextActionPrompt).toContain("review/import objections");
+      expect(r.nextActionPrompt).toContain("Use `council.respond` instead");
     }
     const after = await db.select().from(schema.entry);
     expect(after.length).toBe(before.length);

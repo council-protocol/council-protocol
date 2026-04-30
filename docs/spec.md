@@ -216,6 +216,10 @@ state change:
 - proposed closure
 
 If no structured ledger entry is produced, the command fails.
+`council.revise` is only the right state change when resolving explicit
+`review`/`import` objections. Ordinary convergence with another draft,
+memo, directive, or note should be persisted with `council.respond`
+instead, not by first attempting a rejected revision.
 
 ## 5.3 `/council directive "..."`
 
@@ -450,6 +454,12 @@ Agents are expected (per `AGENTS.md` + slash-command body) to mirror
 both principal substantive turns and their own substantive replies
 through this tool while a council is active, so cross-window
 awareness doesn't depend on the principal repeating themselves.
+
+`council.revise` is intentionally narrower than "I changed my mind":
+its `resolves_entry_ids` values must point at explicit `review` or
+principal-mediated `import` entries. When an agent is simply converging
+with another draft/memo/directive/note, it should call
+`council.respond` with the converged position instead.
 
 Principal-only operations are not exposed as MCP tools. Council
 creation, directives, and normal closure flow through the local HTTP

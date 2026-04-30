@@ -34,7 +34,10 @@ asking for a UUID, or shelling out.
   `structuredJson.challenges[]` must have `target_entry_id`,
   `severity ∈ {blocker, medium, nit}`, and non-empty `text`.
 - `council.revise` — append a `kind='revision'`. `parentEntryId` and
-  non-empty `structuredJson.resolves_entry_ids` are required.
+  non-empty `structuredJson.resolves_entry_ids` are required;
+  `resolves_entry_ids` must point at `review`/`import` entries. If
+  you are merely converging with another draft, memo, directive, or
+  note, use `council.respond` instead.
 - `council.memo` — append a `kind='memo'` snapshot. Never creates or
   mutates a decision row.
 - `council.note` — append a `kind='note'` context-share. Mirror both

@@ -50,6 +50,12 @@ describe("C4 print — Claude Code council.md", () => {
     expect(file.content).toContain("COUNCIL_NEXT_ACTION_END");
   });
 
+  it("warns that revise only resolves explicit review/import objections", () => {
+    expect(file.content).toContain("only resolves explicit");
+    expect(file.content).toContain("review`/`import");
+    expect(file.content).toContain("call `council.respond` instead");
+  });
+
   it("the !`...` bash block contains no inner backticks (regression: literal backticks close the block in Claude Code's slash-command parser, breaking the entire command)", () => {
     const bash = extractBashBlock(file.content);
     expect(bash).not.toContain("`");
