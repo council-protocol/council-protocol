@@ -35,6 +35,7 @@ work, which is what keeps it alive.
 | Core rule | Agents can propose closure; only the principal closes |
 | Output | Compact handoff: what survived, what was rejected, what would reopen |
 | Closed councils | Transcript rows are archived; default handoff returns compact state |
+| License | Apache-2.0 |
 
 ## How It Works
 
@@ -306,3 +307,7 @@ PostgreSQL database and small local files under `~/.council/`.
 
 Do not publish your `.env.local`, database dumps, `~/.council/`
 directory, or dogfood memos unless you intentionally want to share them.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
