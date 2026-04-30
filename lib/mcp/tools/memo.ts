@@ -32,7 +32,7 @@
  * Acceptance:
  *   - claims required (substrate invariant for state-changing kinds)
  *   - this path NEVER touches decision; closure is principal-only
- *     via the close page (C5)
+ *     via /council end or the close page
  */
 import { z } from "zod";
 import type { DB } from "@/lib/db/client";

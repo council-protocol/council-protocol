@@ -5,7 +5,7 @@
  * endorsed/rejected/unresolved points, do-not-relitigate, current
  * cut, what-would-reopen, optional rationale. Per spec invariant #4,
  * agent consensus is NOT principal closure — this only proposes;
- * the principal closes via the close page (C5).
+ * the principal closes via /council end or the close page.
  *
  * closure_type is intentionally NOT accepted on this path: the DB
  * CHECK `decision_closure_type_matches_kind` requires it to be NULL

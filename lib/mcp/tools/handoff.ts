@@ -1,5 +1,5 @@
 /**
- * council.handoff (C3).
+ * council.handoff.
  *
  * Returns a state-projection of the council shaped per spec §9 +
  * §9.1, plus the markdown render for agent display.

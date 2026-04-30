@@ -17,7 +17,7 @@
  *
  * Production MCP path NEVER returns actorKind='principal'. Principal
  * writes (directives, approve, overrule) flow through the local HTTP
- * bridge in C4 (`/api/command`) and the close page in C5, both of
+ * bridge (`/api/command`) and the close page, both of
  * which build a separate principal context outside MCP transport.
  */
 import { eq } from "drizzle-orm";

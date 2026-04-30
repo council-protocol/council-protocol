@@ -1,7 +1,7 @@
 /**
- * Council ledger — DB client with schema binding (C1).
+ * Council DB client with schema binding.
  *
- * Lazy pool + drizzle instance bound to the C1 schema. Tests that hit
+ * Lazy pool + drizzle instance bound to the Council schema. Tests that hit
  * the DB import { db } and let the lazy pool spin up on first query.
  *
  * Connection string is read from DATABASE_URL at first-use time, so

@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Council /api/command HTTP server (C4).
+ * Council /api/command HTTP server.
  *
  * Minimal node:http server that mounts the command bridge on port
  * COUNCIL_API_PORT (default 3000). Slash command bodies POST here.

@@ -60,6 +60,11 @@ const NEXT_BEGIN = "COUNCIL_NEXT_ACTION_BEGIN";
 const NEXT_END = "COUNCIL_NEXT_ACTION_END";
 
 async function main(): Promise<void> {
+  if (process.argv.slice(2).some((arg) => arg === "-h" || arg === "--help")) {
+    printHelp();
+    return;
+  }
+
   const args = parseArgs(process.argv.slice(2));
   const stateDir = process.env.COUNCIL_STATE_DIR || join(homedir(), ".council");
   const email = firstNonEmpty(
@@ -143,6 +148,24 @@ function parseArgs(argv: string[]): CliArgs {
   }
   if (!agentLabel) agentLabel = "unknown-agent";
   return { agentLabel, commandArgs: rest.join(" ").trim() };
+}
+
+function printHelp(): void {
+  process.stdout.write(
+    [
+      "Usage: council-slash-command [--agent-label <label>] -- [council arguments]",
+      "",
+      "Normally invoked by Claude Code's /council slash command.",
+      "",
+      "Examples:",
+      '  council-slash-command --agent-label claude-code -- "topic"',
+      "  council-slash-command --agent-label claude-code -- respond",
+      "  council-slash-command --agent-label claude-code -- note important context",
+      "  council-slash-command --agent-label claude-code -- end final rationale",
+      "",
+      "Requires the local Council API bridge (`pnpm council:api`).",
+    ].join("\n") + "\n",
+  );
 }
 
 function firstNonEmpty(

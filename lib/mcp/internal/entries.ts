@@ -3,7 +3,7 @@
  *
  * NOT exposed as a public MCP tool. The 5 public tools
  * (council.respond, council.challenge, council.revise plus principal
- * directive in C4) wrap this with kind-specific validation.
+ * directives) wrap this with kind-specific validation.
  *
  * Substrate guarantees this layer enforces:
  *   1. caller must be authenticated

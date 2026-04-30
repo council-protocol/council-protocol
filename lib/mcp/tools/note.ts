@@ -16,7 +16,7 @@
  * Design choices (per the Council spec):
  *   - body required, claims NOT required (that's the whole point —
  *     it's lighter than respond)
- *   - kind='note' is NOT state-changing; the C1 invariant
+ *   - kind='note' is NOT state-changing; the state-changing-entry invariant
  *     "state-changing entries require non-empty claims" therefore
  *     does not apply
  *   - free of parent/target wiring (notes don't resolve or attack

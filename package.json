@@ -1,9 +1,9 @@
 {
-  "name": "council-ledger",
+  "name": "council-protocol",
   "version": "0.0.1",
   "private": true,
   "type": "module",
-  "description": "Council — redline ledger for AI agent meetings.",
+  "description": "Council — local protocol for chaired AI agent meetings.",
   "license": "Apache-2.0",
   "scripts": {
     "test": "vitest run",

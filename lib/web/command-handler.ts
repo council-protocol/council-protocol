@@ -114,7 +114,7 @@ export type HandlerResponse =
       decisionId: string;
       /** Short confirmation markdown for the agent to print verbatim.
        *  No closeUrl — /council end IS the closure path now; the close
-       *  page (C5) is the optional edit/overrule UI, not a required
+       *  page is the optional edit/overrule UI, not a required
        *  step. Spec §5.6 + §11 #4 (revised). */
       markdown: string;
     }
@@ -495,7 +495,7 @@ async function handleEnd(
   // The principal said "end" from a localhost-trusted agent window
   // with their email; the same trust level the close page used.
   // Write principal_approved directly — no readiness-check, no web
-  // round-trip required. The close page (C5) remains as the optional
+  // round-trip required. The close page remains as the optional
   // edit/overrule UI for the case where the principal wants to adjust
   // prefilled fields.
   //

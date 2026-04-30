@@ -29,6 +29,11 @@ type Check = {
 
 const checks: Check[] = [];
 
+if (process.argv.slice(2).some((arg) => arg === "-h" || arg === "--help")) {
+  printHelp();
+  process.exit(0);
+}
+
 main().catch((err) => {
   const msg = err instanceof Error ? err.stack ?? err.message : String(err);
   checks.push({ level: "fail", name: "doctor crashed", detail: msg });
@@ -235,6 +240,22 @@ function printChecks(): void {
   const fails = checks.filter((c) => c.level === "fail").length;
   const warns = checks.filter((c) => c.level === "warn").length;
   process.stdout.write(`\n${checks.length} checks, ${fails} failed, ${warns} warning(s).\n`);
+}
+
+function printHelp(): void {
+  process.stdout.write(
+    [
+      "Usage: pnpm council:doctor",
+      "",
+      "Checks the local Council install:",
+      "- Node.js version",
+      "- DATABASE_URL and database schema",
+      "- principal email and users row",
+      "- local API bridge",
+      "- Claude slash command",
+      "- Codex MCP config",
+    ].join("\n") + "\n",
+  );
 }
 
 function maskDbUrl(url: string): string {

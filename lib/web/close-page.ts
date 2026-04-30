@@ -1,5 +1,5 @@
 /**
- * Close page (C5) — `/close/:id`.
+ * Close page — `/close/:id`.
  *
  * Spec §10 shape:
  *   - cross-principal guard (handoff returns not_found for foreign id)
@@ -17,7 +17,7 @@
  * GET/POST to the helpers exported here.
  *
  * The submission path always builds a principal context, so the
- * resulting decision row carries actor_kind='principal'. The C1 DB
+ * resulting decision row carries actor_kind='principal'. The DB
  * CHECK (`decision_principal_approval_requires_principal_actor`)
  * blocks any other path from creating a principal_approved row — the
  * close page does not weaken that invariant; it just exposes the

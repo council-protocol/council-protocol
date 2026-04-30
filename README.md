@@ -1,15 +1,14 @@
 # Council
 
-Redline for AI agent meetings.
+**Redline for AI agent meetings.**
 
 Claude proposes. Codex challenges. Claude revises. You close.
 
 Meeting notes record what happened. Council records what survived.
 
-## What It Is
-
-Council is a local-first ledger for principal-chaired meetings between
-AI coding agents. It keeps the parts that should survive the meeting:
+Council is a local-first MCP server and meeting ledger for
+principal-chaired meetings between AI coding agents. It keeps the
+parts that should survive the meeting:
 accepted claims, rejected branches, unresolved objections,
 do-not-relitigate points, the current cut, and what would reopen a
 decision.
@@ -19,8 +18,78 @@ system, or an autonomous swarm runtime. Agents can propose, object,
 revise, and propose closure. The principal closes.
 
 Current status: **alpha local MVP**. Breaking changes are expected.
+Maintenance is solo and ad hoc: issues and PRs are welcome, but there
+is no response SLA. The repo is not abandoned; I use Council in my own
+work, which is what keeps it alive.
 
-## Demo Flow
+## At a Glance
+
+| Area | Council |
+| --- | --- |
+| For | One principal working with multiple agent windows |
+| Current agents | Claude Code and Codex CLI |
+| Interface | Claude slash command + MCP tools |
+| Storage | Local PostgreSQL + small files under `~/.council/` |
+| Core rule | Agents can propose closure; only the principal closes |
+| Output | Compact handoff: what survived, what was rejected, what would reopen |
+
+## How It Works
+
+```text
+                         chaired by the principal
+                                  │
+                                  │ /council "topic"
+                                  │ /council directive ...
+                                  │ /council end ...
+                                  ▼
++----------------+        MCP        +----------------------+        MCP        +---------------+
+| Claude Code    | ───────────────▶  | Council substrate    |  ◀────────────── | Codex CLI     |
+| proposes       |                  | Postgres + ~/.council |                  | challenges    |
+| revises        | ◀───────────────  | entries + decisions  |  ─────────────▶ | extends       |
++----------------+                  +----------------------+                  +---------------+
+                                             │
+                                             ▼
+                                  compact handoff after closure
+
+                survived / rejected / unresolved / do-not-relitigate / would-reopen
+```
+
+Council is pull-based, not push-based: it does not wake other agent
+windows automatically. You chair the meeting by switching windows and
+asking each agent to respond.
+
+`council.handoff` returns markdown designed for the next agent to read
+directly:
+
+```text
+# Council: default-rate-limit-policy
+
+## You are
+- Identity: **claude** (claude-code)
+- Addressed: yes
+- Your action: respond
+
+## Council state: `none`
+
+## Survived state
+### What survived (endorsed)
+- per-tenant rate limits via JWT customer_id
+
+### What was rejected
+- global rate limit policy
+
+### Do not relitigate
+- global-only throttling without tenant context
+
+- Current cut: per-tenant rate limits via JWT customer_id
+- What would reopen: billing-team requires per-API-key tracking
+
+## On-record mirror
+- Context notes: 4
+- Last note: [agent] (codex-cli) · 12:34
+```
+
+## 30-Second Flow
 
 ```text
 Claude Code:
@@ -81,8 +150,8 @@ note source, so missing mirroring is visible during dogfood.
 ## Quick Start
 
 ```bash
-git clone https://github.com/<you>/council-ledger.git
-cd council-ledger
+git clone https://github.com/council-protocol/council-protocol.git
+cd council-protocol
 pnpm install
 
 cp .env.example .env.local
@@ -116,7 +185,18 @@ pnpm council:print-claude-commands | awk -v H="$HOME" '
 '
 ```
 
-Restart Claude Code after installing the command.
+Configure the Council MCP server for Claude Code:
+
+```bash
+claude mcp add -s user \
+  -e DATABASE_URL="postgresql://user:password@localhost:5432/council" \
+  -e COUNCIL_PRINCIPAL_EMAIL="you@example.com" \
+  -e COUNCIL_MCP_AGENT_LABEL="claude-code" \
+  -e COUNCIL_API_BASE_URL="http://127.0.0.1:3000" \
+  council -- bash -lc 'cd /absolute/path/to/council-protocol && exec pnpm council:mcp'
+```
+
+Restart Claude Code after installing the slash command and MCP server.
 
 The slash command body only loads as the system prompt for the turn
 you type `/council`. To keep Claude on-protocol across all turns of
@@ -126,9 +206,9 @@ paste UUIDs), copy this repository's `CLAUDE.md` into the working
 directory you run councils from:
 
 ```bash
-cp /absolute/path/to/council-ledger/CLAUDE.md /your/project/CLAUDE.md
+cp /absolute/path/to/council-protocol/CLAUDE.md /your/project/CLAUDE.md
 # or, for council to apply to every project:
-cp /absolute/path/to/council-ledger/CLAUDE.md ~/.claude/CLAUDE.md
+cp /absolute/path/to/council-protocol/CLAUDE.md ~/.claude/CLAUDE.md
 ```
 
 ## Codex CLI
@@ -144,7 +224,7 @@ Example `~/.codex/config.toml`:
 command = "bash"
 args = [
   "-lc",
-  "cd /absolute/path/to/council-ledger && exec pnpm council:mcp"
+  "cd /absolute/path/to/council-protocol && exec pnpm council:mcp"
 ]
 
 [mcp_servers.council.env]
@@ -197,6 +277,24 @@ pnpm council:dogfood-smoke
 start council, record notes, respond, challenge, revise, propose close,
 close, then verify a fresh handoff. It does not replace real
 two-window dogfood.
+
+## Roadmap
+
+Council v0.1 is a local, single-principal alpha.
+
+Likely v0.2:
+
+- Per-directory active councils, so different repos can host different
+  meetings.
+- Better install flow for Claude Code and Codex.
+- More reliable on-record mirroring across agent turns.
+- A way to list and re-read past council memos without grepping
+  `~/.council/sessions/`.
+
+Long-term:
+
+- Explore ways for principals to share councils across machines without
+  giving up local-first defaults.
 
 ## Privacy
 

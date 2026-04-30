@@ -1,7 +1,7 @@
 /**
- * Principal-email resolver for the close page (C5).
+ * Principal-email resolver for principal-authenticated local routes.
  *
- * /api/command (C4) reads the email from the X-COUNCIL-Principal-Email
+ * /api/command reads the email from the X-COUNCIL-Principal-Email
  * header — slash commands set it explicitly, and the agent runs the
  * curl. The close page is a browser-rendered HTML form, so we cannot
  * count on a custom header being present on every request.

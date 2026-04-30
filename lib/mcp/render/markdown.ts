@@ -1,5 +1,5 @@
 /**
- * Council handoff markdown renderer (C3).
+ * Council handoff markdown renderer.
  *
  * Layout per spec §9 + §9.1:
  *

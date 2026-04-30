@@ -1,16 +1,16 @@
 /**
- * Council ledger — substrate schema (C1).
+ * Council substrate schema.
  *
  * Five tables: users, agent_identity, project, entry, decision.
  * Eight load-bearing constraints (per docs/spec.md §8):
- *   1. state-changing entries require non-empty claims (verb-layer; C2)
- *   2. challenges target specific entries (verb-layer; C2)
- *   3. revisions declare what they resolve (verb-layer; C2)
- *   4. principal_approved requires principal actor (DB CHECK; C1)
- *   5. overrule is visible in audit trail (closure_type column; C1)
- *   6. do-not-relitigate + what-would-reopen carry forward (handoff; C3)
- *   7. same-project references enforced (composite FKs; C1)
- *   8. internal IDs may be UUIDs; render shows C1/O1/R1/D1 (C3)
+ *   1. state-changing entries require non-empty claims (verb layer)
+ *   2. challenges target specific entries (verb layer)
+ *   3. revisions declare what they resolve (verb layer)
+ *   4. principal_approved requires principal actor (DB CHECK)
+ *   5. overrule is visible in audit trail (closure_type column)
+ *   6. do-not-relitigate + what-would-reopen carry forward (handoff)
+ *   7. same-project references enforced (composite FKs)
+ *   8. internal IDs may be UUIDs; render shows C1/O1/R1/D1
  *
  * Closure type is nullable on agent_provisional rows (proposals are
  * not closures); required on principal_approved rows.

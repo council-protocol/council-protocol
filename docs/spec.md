@@ -120,7 +120,7 @@ ships user-defined `/<name>` slash commands as a first-class
 extension point; Codex CLI's `/` is a client control surface that
 does not route to plugin-defined commands. Codex therefore relies on
 its `[mcp_servers.council]` config plus an `AGENTS.md` rule (see
-`council-ledger/AGENTS.md`) and natural-language prompts. Both
+`council-protocol/AGENTS.md`) and natural-language prompts. Both
 clients ultimately write through the same `council.*` MCP tools and
 the same substrate guards.
 

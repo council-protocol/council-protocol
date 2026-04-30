@@ -11,7 +11,7 @@
 import { describe, it, expect } from "vitest";
 import { getDb, getPool } from "@/lib/db/client";
 
-describe("council-ledger C0 bootstrap", () => {
+describe("council-protocol bootstrap", () => {
   it("vitest runs and asserts work", () => {
     expect(1 + 1).toBe(2);
   });

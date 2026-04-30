@@ -1,5 +1,5 @@
 /**
- * Council MCP server (C2 + C4/C5 follow-ups).
+ * Council MCP server.
  *
  * Public namespace: `council.*`
  * Tools registered (7, exactly):
@@ -11,7 +11,7 @@
  *   council.note            ← lightweight context share (no claims)
  *   council.propose_close
  *
- * `council.memo` was added in the C4 follow-up to back the
+ * `council.memo` backs the
  * /council memo and /council end persistence flow (§5.4); it writes
  * kind='memo' and never mutates decisions.
  *
@@ -22,7 +22,7 @@
  *
  * Principal-only operations (directive, approve, overrule) are NOT
  * exposed as MCP tools per spec §7. They flow through the local HTTP
- * bridge (`/api/command`, C4) and the close page (`/close/:id`, C5).
+ * bridge (`/api/command`) and the close page (`/close/:id`).
  *
  * No legacy aliases. The MVP ships a clean Council surface.
  */
@@ -157,10 +157,10 @@ function registerHandoff(
     },
     withMcpErrorHandling(async (args: Record<string, unknown>) => {
       const out: HandoffPack = await packHandoff(db, ctx, args);
-      // C3 wire shape: markdown is the agent-display text;
+      // Markdown is the agent-display text;
       // structuredContent carries the full pack for programmatic
       // consumption (e.g. /council web rendering, post-closure
-      // memo emit in C5).
+      // memo emit).
       return {
         content: [{ type: "text" as const, text: out.markdown }],
         structuredContent: {
@@ -244,7 +244,7 @@ function registerMemo(
     {
       title: "Current agent records a canonical memo",
       description:
-        "Append a kind='memo' entry that snapshots the active council's current judgment state (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims`. Optional fields (snake_case): surviving_points, rejected_branches, unresolved_objections, do_not_relitigate, current_cut, what_would_reopen, suggested_next_step. A memo is NOT closure — it cannot create or mutate any decision row, including principal_approved. Closure is principal-only via the close page (C5). Returns { entry: EntryRow }.",
+        "Append a kind='memo' entry that snapshots the active council's current judgment state (or explicit projectId). If projectId is omitted, uses ~/.council/current-project. structuredJson MUST carry non-empty `claims`. Optional fields (snake_case): surviving_points, rejected_branches, unresolved_objections, do_not_relitigate, current_cut, what_would_reopen, suggested_next_step. A memo is NOT closure — it cannot create or mutate any decision row, including principal_approved. Closure is principal-only via /council end or the close page. Returns { entry: EntryRow }.",
       inputSchema: memoInputShape,
       annotations: WRITE_ANNOTATIONS,
     },

@@ -5,7 +5,7 @@
  *   - proposeDecision     → kind='agent_provisional'
  *                            public council.propose_close
  *   - approveDecision     → kind='principal_approved' (NOT in MVP MCP
- *                            surface; reserved for the C5 close-page
+ *                            surface; reserved for principal-local
  *                            server action)
  *
  * Substrate guarantees:
@@ -91,10 +91,10 @@ export type ApproveDecisionArgs = DecisionFieldArgs & {
 };
 
 /**
- * Reserved for C5 close-page server action. NOT registered as an MCP
+ * Reserved for principal-local closure paths. NOT registered as an MCP
  * tool. Reachable only from a context constructed via
  * buildAuthContextForTest({principalKind: true}) (in tests) or the
- * future principal web auth path (C5).
+ * future principal web auth path.
  *
  * Calling this from a delegate context throws `forbidden` — the same
  * surface-and-reject pattern the prior prototype used.

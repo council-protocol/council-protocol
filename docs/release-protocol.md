@@ -46,25 +46,25 @@ Claude must not run `git filter-branch`, `git commit`, `git tag`,
 Preferred target:
 
 ```text
-GitHub namespace: council-ledger
-Repository:       council
-URL:              github.com/council-ledger/council
+GitHub namespace: council-protocol
+Repository:       council-protocol
+URL:              github.com/council-protocol/council-protocol
 ```
 
-Fallback if the shorter repo name is unavailable:
+Fallback if the exact namespace or repo name is unavailable:
 
 ```text
-github.com/council-ledger/council-ledger
+github.com/council-protocol/council
 ```
 
 Commit attribution should use:
 
 ```text
-Author name:  Council Ledger
+Author name:  Council Protocol
 Author email: GitHub noreply email
 ```
 
-Do not use a personal Gmail address in public commit history.
+Do not use a personal email address in public commit history.
 
 ## Sequence
 
@@ -89,8 +89,8 @@ should run:
 ```bash
 git status --short
 git log --all --format='%an <%ae>%n%cn <%ce>' | sort -u
-git log --all --format='%H %s%n%b' | grep -inE 'naodaihuang|hui huang|/home/hui' || true
-git grep -inE 'naodaihuang|/home/hui|Hui|JTL|jtl|Lokken|Townsend|fairness|modified B' || true
+git log --all --format='%H %s%n%b' | grep -inE '<old-username>|<private-name>|<local-home>|<private-topic>' || true
+git grep -inE '<old-username>|<private-name>|<local-home>|<private-topic>' || true
 ```
 
 Expected result:
@@ -105,8 +105,8 @@ Claude may run only read commands such as:
 
 ```bash
 git log --all --format='%an <%ae>%n%cn <%ce>' | sort -u
-git log --all --format='%H %s%n%b' | grep -inE 'naodaihuang|hui huang|/home/hui' || true
-git grep -inE 'naodaihuang|/home/hui|Hui|JTL|jtl|Lokken|Townsend|fairness|modified B' || true
+git log --all --format='%H %s%n%b' | grep -inE '<old-username>|<private-name>|<local-home>|<private-topic>' || true
+git grep -inE '<old-username>|<private-name>|<local-home>|<private-topic>' || true
 ```
 
 Claude's review should explicitly say `clean` or list exact findings.

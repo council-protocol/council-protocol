@@ -1,5 +1,5 @@
 /**
- * /close/:id — HTTP wrapper around the close page (C5).
+ * /close/:id — HTTP wrapper around the close page.
  *
  * Auth (executed in this exact order):
  *   1. host header must match ^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$

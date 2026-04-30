@@ -13,7 +13,7 @@
  *   env:
  *     COUNCIL_PRINCIPAL_EMAIL: ...
  *     COUNCIL_MCP_AGENT_LABEL: claude-code | codex-cli
- *     COUNCIL_API_BASE_URL: http://localhost:3000   # for slash commands (C4)
+ *     COUNCIL_API_BASE_URL: http://localhost:3000   # for slash commands
  *     COUNCIL_WINDOW_ID: ...                         # optional, per-window
  *
  * IMPORTANT — env-load ordering: ESM hoists static imports above any

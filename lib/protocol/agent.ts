@@ -1,5 +1,5 @@
 /**
- * Council ledger — agent identity helpers (C1).
+ * Council agent identity helpers.
  *
  * Two helpers, both idempotent + race-tolerant:
  *

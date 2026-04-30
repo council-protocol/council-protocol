@@ -57,6 +57,17 @@ pnpm council:print-claude-commands | awk -v H="$HOME" '
 '
 ```
 
+Configure the Council MCP server for Claude Code:
+
+```bash
+claude mcp add -s user \
+  -e DATABASE_URL="postgresql://user:password@localhost:5432/council" \
+  -e COUNCIL_PRINCIPAL_EMAIL="you@example.com" \
+  -e COUNCIL_MCP_AGENT_LABEL="claude-code" \
+  -e COUNCIL_API_BASE_URL="http://127.0.0.1:3000" \
+  council -- bash -lc 'cd /absolute/path/to/council-protocol && exec pnpm council:mcp'
+```
+
 Install `CLAUDE.md` in the working directory you run councils from
 (or globally at `~/.claude/CLAUDE.md`) so Claude stays on-protocol
 across every turn of an active council, not only the turn `/council`
@@ -64,9 +75,9 @@ was invoked. Without this, Claude is liable to shell out to `jq` or
 `python3` to inspect MCP responses on subsequent turns:
 
 ```bash
-cp /absolute/path/to/council-ledger/CLAUDE.md /your/project/CLAUDE.md
+cp /absolute/path/to/council-protocol/CLAUDE.md /your/project/CLAUDE.md
 # or, for council rules in every Claude project:
-cp /absolute/path/to/council-ledger/CLAUDE.md ~/.claude/CLAUDE.md
+cp /absolute/path/to/council-protocol/CLAUDE.md ~/.claude/CLAUDE.md
 ```
 
 Restart Claude Code, then set a window id and alias:
@@ -95,7 +106,7 @@ Add a Council server to `~/.codex/config.toml`:
 command = "bash"
 args = [
   "-lc",
-  "cd /absolute/path/to/council-ledger && exec pnpm council:mcp"
+  "cd /absolute/path/to/council-protocol && exec pnpm council:mcp"
 ]
 
 [mcp_servers.council.env]
