@@ -8,7 +8,7 @@
  *     what should not be relitigated / what would reopen
  *   - C1/O1/R1/D1 labels in the markdown (no UUIDs surfaced)
  *   - Compaction by stateSource:
- *       none / agent_provisional → full discussion present
+ *       none / agent_provisional → focused active discussion present
  *       principal_approved       → entries section omitted, replaced
  *                                  by "<N> entries archived"
  *
@@ -159,6 +159,7 @@ describe("C3 handoff pack — shape", () => {
       expect(v.alias).toBeNull();
       expect(typeof v.isAddressed).toBe("boolean");
       expect("requestedAction" in v).toBe(true);
+      expect(sc.contextNoteCount).toBe(0);
     } finally {
       await close();
     }
@@ -352,7 +353,50 @@ describe("C3 handoff render — state questions answerable from markdown", () =>
 // ---------------------------------------------------------------------------
 
 describe("C3 handoff compaction — post-closure render", () => {
-  it("agent_provisional state renders full discussion (must-read entries section present)", async () => {
+  it("active handoff windows recent notes but keeps the total heartbeat count", async () => {
+    const s = await seed();
+    await db.insert(schema.entry).values(
+      Array.from({ length: 7 }, (_, i) => ({
+        projectId: s.projectId,
+        actorId: s.agent.id,
+        actorKind: "delegate" as const,
+        kind: "note" as const,
+        body: `note ${i + 1}`,
+        structuredJson: {
+          note_type: "agent_utterance",
+          speaker_alias: "claude-code",
+        },
+      })),
+    );
+
+    const { client, close } = await bootClient(s);
+    try {
+      const result = await client.callTool({
+        name: "council.handoff",
+        arguments: { projectId: s.projectId },
+      });
+      const md = textOf(result);
+      const sc = structuredOf(result);
+      expect(sc.contextNoteCount).toBe(7);
+      expect((sc.recentNotes as unknown[]).length).toBe(5);
+      expect((sc.entries as unknown[]).length).toBeLessThan(7);
+      expect(md).toContain("Context notes: 7");
+      expect(md).toContain("Recent context shown: 5 of 7");
+
+      const audit = await client.callTool({
+        name: "council.handoff",
+        arguments: { projectId: s.projectId, purpose: "audit" },
+      });
+      const auditSc = structuredOf(audit);
+      expect(auditSc.contextNoteCount).toBe(7);
+      expect((auditSc.recentNotes as unknown[]).length).toBe(7);
+      expect((auditSc.entries as unknown[]).length).toBe(7);
+    } finally {
+      await close();
+    }
+  });
+
+  it("agent_provisional state renders focused discussion (must-read entries section present)", async () => {
     const s = await seed();
     const { client, close } = await bootClient(s);
     try {
@@ -385,7 +429,7 @@ describe("C3 handoff compaction — post-closure render", () => {
       expect((sc.entries as unknown[]).length).toBeGreaterThan(0);
       expect(md).toContain("Council state: `agent_provisional`");
       expect(md).toContain("Status: `awaiting_principal_ruling`");
-      // Active discussion present (not compacted yet).
+      // Active focused discussion present (not closed-state compacted yet).
       expect(md).toContain("Must read");
       expect(md).not.toContain("entries archived");
     } finally {

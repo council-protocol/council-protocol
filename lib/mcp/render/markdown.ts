@@ -55,8 +55,11 @@ export type MarkdownPack = {
   /** Recent kind='note' entries (cross-window context shares).
    *  Surfaced in a dedicated section so principal/agent observations
    *  added via council.note + /council note land where the next
-   *  window will actually see them. Empty post-closure. */
+   *  window will actually see them. Windowed by default; full list only
+   *  for purpose='audit'. Empty post-closure. */
   recentNotes: EntryRow[];
+  /** Total note count behind the windowed recentNotes list. */
+  contextNoteCount: number;
   /** Total entries in the council; used for "<N> archived" footer. */
   totalEntries: number;
   /** The active proposal (agent_provisional) or final ruling
@@ -147,8 +150,13 @@ export function renderHandoffMarkdown(p: MarkdownPack): string {
 
   lines.push("## On-record mirror");
   lines.push("");
-  lines.push(`- Context notes: ${p.recentNotes.length}`);
+  lines.push(`- Context notes: ${p.contextNoteCount}`);
   lines.push(`- Last note: ${describeLatestNote(p.recentNotes[0] ?? null)}`);
+  if (p.contextNoteCount > p.recentNotes.length) {
+    lines.push(
+      `- Recent context shown: ${p.recentNotes.length} of ${p.contextNoteCount} (use \`purpose='audit'\` for the full log)`,
+    );
+  }
   lines.push("");
 
   if (p.recentNotes.length > 0) {

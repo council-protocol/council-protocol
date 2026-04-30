@@ -120,8 +120,10 @@ Fresh agent:
 During an active council, agents mirror substantive discussion into
 `council.note` before replying, so another window can see what happened
 without the principal repeating it. The active handoff shows an
-`On-record mirror` block with the current note count and the latest
-note source, so missing mirroring is visible during dogfood.
+`On-record mirror` block with the total note count and the latest note
+source, then shows a bounded latest-note window. Full transcript rows
+are available with `purpose='audit'`, but normal handoff stays focused
+enough for agents to read inline.
 
 ## Known Limits In Alpha
 

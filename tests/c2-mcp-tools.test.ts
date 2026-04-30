@@ -1055,12 +1055,11 @@ describe("council.note", () => {
     }
   });
 
-  it("active-council handoff renders ALL notes (not just the last 5) and truncates long bodies in the line render", async () => {
+  it("active-council handoff windows notes by default, audit returns all notes, and markdown truncates long bodies", async () => {
     const s = await seed();
     const { client, close } = await bootClient(s);
     try {
-      // Seed 7 notes so we exceed the old 5-cap; assert all 7 land
-      // in recentNotes and the markdown surfaces them all.
+      // Seed 7 notes so we exceed the default 5-note active window.
       for (let i = 0; i < 7; i++) {
         await client.callTool({
           name: "council.note",
@@ -1095,7 +1094,8 @@ describe("council.note", () => {
       });
       const sc = structuredOf(handoff);
       const recentNotes = sc.recentNotes as Array<{ body: string }>;
-      expect(recentNotes).toHaveLength(8);
+      expect(sc.contextNoteCount).toBe(8);
+      expect(recentNotes).toHaveLength(5);
       // Full body present in the structured row.
       const longRow = recentNotes[0]!;
       expect(longRow.body.length).toBeGreaterThan(500);
@@ -1105,17 +1105,26 @@ describe("council.note", () => {
       ).content.find((c) => c.type === "text")?.text ?? "";
       expect(md).toContain("## On-record mirror");
       expect(md).toContain("Context notes: 8");
+      expect(md).toContain("Recent context shown: 5 of 8");
       expect(md).toContain("Last note: [agent] (claude-code)");
-      // All 7 short notes are present.
-      for (let i = 0; i < 7; i++) {
-        expect(md).toContain(`note ${i}`);
-      }
+      // Only the latest short notes are present by default; older
+      // notes require audit mode.
+      expect(md).not.toContain("note 0");
       // Long note is truncated with ellipsis in the markdown render.
       expect(md).toContain("…");
       const longLineMatch = md.match(/\[agent\][^\n]*X X X[^\n]*…/);
       expect(longLineMatch).not.toBeNull();
       // And the rendered line is well under the raw body length.
       expect(longLineMatch![0].length).toBeLessThan(longBody.length);
+
+      const audit = await client.callTool({
+        name: "council.handoff",
+        arguments: { projectId: s.projectId, purpose: "audit" },
+      });
+      const auditSc = structuredOf(audit);
+      expect(auditSc.contextNoteCount).toBe(8);
+      expect((auditSc.recentNotes as unknown[])).toHaveLength(8);
+      expect((auditSc.entries as unknown[]).length).toBeGreaterThanOrEqual(8);
     } finally {
       await close();
     }

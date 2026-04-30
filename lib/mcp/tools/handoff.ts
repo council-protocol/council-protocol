@@ -67,6 +67,8 @@ type HandoffArgs = {
   };
 };
 
+const ACTIVE_RECENT_NOTES_LIMIT = 5;
+
 const PURPOSES = [
   "review",
   "revise",
@@ -117,6 +119,8 @@ export type HandoffPack = {
    *  Surfaced prominently in the markdown so cross-window context
    *  doesn't get buried in must-read selection. Empty post-closure. */
   recentNotes: HandoffEntry[];
+  /** Total kind='note' entries, even when recentNotes is windowed. */
+  contextNoteCount: number;
   entries: HandoffEntry[];
   decisions: HandoffDecision[];
   latestDecision: HandoffDecision | null;
@@ -179,6 +183,7 @@ export async function packHandoff(
       ? "agent_provisional"
       : "none";
   const lifecycleStatus = deriveLifecycleStatus(stateSource);
+  const auditMode = purpose === "audit";
   const compactStructured =
     stateSource === "principal_approved" && purpose !== "audit";
 
@@ -198,17 +203,20 @@ export async function packHandoff(
     compactStructured ? "principal_approved" : stateSource,
   );
 
-  // Recent context notes — empty post-closure (compaction §9.1);
-  // otherwise ALL kind='note' entries newest-first. During an active
-  // council the other window must be able to see the full meeting
-  // transcript, not just the last few lines — that's the dogfood
-  // requirement that drove this section in the first place. The
-  // markdown render handles per-line length budget; we don't slice
-  // count here.
+  // Recent context notes — empty post-closure (compaction §9.1).
+  // Active default is intentionally windowed. Earlier dogfood showed
+  // that returning every note in a long meeting made agents spawn
+  // subagents or shell out to extract state, which violates the
+  // product UX. `purpose='audit'` is the explicit full-log escape
+  // hatch.
+  const allNotes = entries.filter((e) => e.kind === "note");
   const recentNotes: HandoffEntry[] =
     compactStructured
       ? []
-      : entries.filter((e) => e.kind === "note");
+      : auditMode
+        ? allNotes
+        : allNotes.slice(0, ACTIVE_RECENT_NOTES_LIMIT);
+  const contextNoteCount = compactStructured ? 0 : allNotes.length;
 
   // Active decision = principal_approved when present, else latest
   // agent_provisional. Used by render's "Pending closure proposal"
@@ -232,13 +240,18 @@ export async function packHandoff(
     latestDirective: latestDirective ?? null,
     mustReadEntries,
     recentNotes,
+    contextNoteCount,
     totalEntries: entries.length,
     activeDecision,
     ids,
   };
 
   const markdown = renderHandoffMarkdown(renderInput);
-  const exposedEntries = compactStructured ? [] : entries;
+  const exposedEntries = compactStructured
+    ? []
+    : auditMode
+      ? entries
+      : mustReadEntries;
   const exposedDecisions = compactStructured
     ? activeDecision
       ? [activeDecision]
@@ -262,6 +275,7 @@ export async function packHandoff(
     whatWouldReopen: renderInput.whatWouldReopen,
     mustReadEntries,
     recentNotes,
+    contextNoteCount,
     entries: exposedEntries,
     decisions: exposedDecisions,
     latestDecision: compactStructured ? activeDecision : latestDecision,

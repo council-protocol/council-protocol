@@ -325,9 +325,10 @@ Behavior:
   than respond
 - active handoff always renders an "On-record mirror" heartbeat:
   note count + latest note source
-- active handoff renders all `note` entries in a "Recent context"
-  section, separate from the must-read selection so context-shares
-  don't get lost
+- active handoff renders a bounded latest-note window in a "Recent
+  context" section, separate from the must-read selection so
+  context-shares don't get lost without blowing up the agent context.
+  Full notes are available only with `purpose='audit'`
 - post-closure handoff omits notes entirely (compaction §9.1)
 - notes never create or mutate a decision row
 
@@ -598,6 +599,7 @@ type HandoffPack = {
   whatWouldReopen: string | null;
   mustReadEntries: unknown[];
   recentNotes: unknown[];
+  contextNoteCount: number;
   entries: unknown[];
   decisions: unknown[];
   archivedEntryCount: number;
@@ -613,15 +615,18 @@ Render behavior by `stateSource`:
 
 ```text
 none
-  Render current directives and full entries available so far.
+  Render current directives, must-read entries, and a bounded latest
+  context-note window.
   Render the On-record mirror heartbeat, including note count and
   latest note source.
-  The council is still forming; do not compact away discussion context.
+  The council is still forming; do not hide the fact that context
+  exists, but do not expand the full transcript by default.
 
 agent_provisional
-  Render the proposed closure first, then the full council entries/memo
-  context needed for principal review or agent revision.
-  Render the On-record mirror heartbeat and all recent context notes.
+  Render the proposed closure first, then focused entries/memo context
+  needed for principal review or agent revision.
+  Render the On-record mirror heartbeat and a bounded latest context
+  note window.
   The council is still open or awaiting principal ruling.
 
 principal_approved
@@ -643,8 +648,9 @@ principal_approved
 This is the core context rule:
 
 ```text
-During the meeting, agents may see the full council discussion.
-After closure, future agents inherit the compact survived state.
+During the meeting, agents see focused council state by default and may
+request audit mode for the full structured discussion.
+After closure, future agents inherit the compact survived state by default.
 ```
 
 # 10. Local Web Surface
