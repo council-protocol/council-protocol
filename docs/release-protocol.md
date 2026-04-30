@@ -7,7 +7,7 @@ must have a single owner.
 
 ## Roles
 
-### Hui
+### Principal operator
 
 - Create or prepare the GitHub namespace.
 - Run `gh auth login` in a browser-authenticated terminal.
@@ -68,15 +68,16 @@ Do not use a personal email address in public commit history.
 
 ## Sequence
 
-1. Hui creates/prepares the GitHub namespace and authenticates `gh`.
-2. Hui gives Codex the exact GitHub noreply email.
+1. The principal operator creates/prepares the GitHub namespace and
+   authenticates `gh`.
+2. The principal operator gives Codex the exact GitHub noreply email.
 3. Codex sets repo-local git identity.
 4. Codex rewrites local history to use the release identity.
 5. Codex verifies local author/committer identity and stops.
 6. Claude performs read-only release review.
 7. If Claude reports any leak or inconsistency, Codex fixes it and
    returns to step 5.
-8. When Claude reports clean, Hui gives explicit `go`.
+8. When Claude reports clean, the principal operator gives explicit `go`.
 9. Codex creates/updates the GitHub repo, sets remote, creates the
    alpha tag, pushes `main` and the tag.
 10. Claude performs post-push GitHub page review.
@@ -113,7 +114,8 @@ Claude's review should explicitly say `clean` or list exact findings.
 
 ## Push Commands
 
-Codex may run these only after Claude says clean and Hui gives final go:
+Codex may run these only after Claude says clean and the principal
+operator gives final go:
 
 ```bash
 git tag -a v0.1.0-alpha -m "Council v0.1.0-alpha — initial public release"
